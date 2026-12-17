@@ -1,0 +1,39 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Prospect {
+  slug       String @id
+  name       String
+  zone       String
+  sector     String
+  address    String
+  phone      String
+  website    String?
+  rating     Float?
+  reviews    Int?
+  source     String
+  mapsUrl    String?
+  diagnosis  String
+  services   Json
+  stage      String
+  verdict    String?
+  approvedAt DateTime?
+  updatedAt  DateTime @updatedAt
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  agent     String
+  input     String
+  output    String
+  status    String
+  createdAt DateTime @default(now())
+  @@index([agent, createdAt])
+}
+
