@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oficina virtual · Prospectos</title>
+  <link rel="stylesheet" href="src/oficina.css">
+  <script src="src/demo-style.js" defer></script>
+  <script src="src/demos.js" defer></script>
+  <script src="src/oficina.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#principal">Ir al contenido</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="logo" aria-hidden="true">◩</span><span>Oficina virtual<small>Estudio web</small></span></div>
+      <nav aria-label="Oficina">
+        <button data-view="prospectos" aria-current="page"><span aria-hidden="true">▤</span> Prospectos</button>
+        <button data-view="demos"><span aria-hidden="true">▱</span> Demos</button>
+      </nav>
+      <div class="local"><span aria-hidden="true"></span> Espacio local</div>
+    </aside>
+    <main id="principal" tabindex="-1">
+      <header class="topline"><span>Oficina <span aria-hidden="true">/</span> <strong id="breadcrumb">Prospectos</strong></span><span class="avatar" aria-label="Tu espacio">OV</span></header>
+      <div class="workspace">
+        <section id="prospectos" aria-labelledby="prospect-title">
+          <div class="intro">
+            <div><h1 id="prospect-title">Prospectos</h1><p>Empresas, oportunidades y próximos pasos en un solo lugar.</p></div>
+            <div class="actions"><button id="find" type="button">Buscar empresas ↗</button><button class="primary" id="add" type="button">＋ Nuevo prospecto</button></div>
+          </div>
+          <div class="stats" id="stats"></div>
+          <section class="panel" aria-labelledby="table-title">
+            <div class="tools">
+              <h2 id="table-title">Todas las empresas <span id="count"></span></h2>
+              <div class="filters"><input id="search" type="search" aria-label="Filtrar empresas" placeholder="Buscar en el tablero"><select id="stageFilter" aria-label="Filtrar por etapa"></select></div>
+            </div>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de prospectos">
+              <table><thead><tr><th>Empresa</th><th>Etapa</th><th>Próxima acción</th><th><span class="sr">Ficha</span></th></tr></thead><tbody id="rows"></tbody></table>
+            </div>
+          </section>
+        </section>
+        <section id="demos" aria-labelledby="demos-title" hidden>
+          <div class="intro"><div><h1 id="demos-title">Demos</h1><p>Revisa y descarga las páginas de muestra de tus prospectos.</p></div><button id="back" type="button">Ver prospectos</button></div>
+          <div class="demo-list" id="demoList"></div>
+        </section>
+        <p id="notice" class="notice" role="status"></p>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="finder" aria-labelledby="finder-title">
+    <form id="findForm">
+      <div class="dialog-head"><h2 id="finder-title">Buscar empresas</h2><button type="button" class="close" aria-label="Cerrar">×</button></div>
+      <p>Abre una búsqueda en Google Maps y guarda en la ficha el enlace de la empresa que quieras revisar.</p>
+      <div class="form-grid"><label>Sector<input name="sector" required placeholder="Constructoras"></label><label>Ciudad<input name="city" required placeholder="Bogotá"></label></div>
+      <div class="dialog-actions"><button class="primary">Buscar en Maps ↗</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="record" aria-labelledby="record-title">
+    <form id="recordForm">
+      <div class="dialog-head"><h2 id="record-title">Ficha de empresa</h2><button type="button" class="close" aria-label="Cerrar">×</button></div>
+      <div class="form-grid">
+        <label>Empresa<input name="name" maxlength="100" required></label>
+        <label>Sector<input name="sector" placeholder="Ej. servicios de jardinería"></label>
+        <label>Ciudad<input name="city"></label>
+        <label>Etapa<select name="stage"></select></label>
+        <label>Fuente pública<input name="source" type="url" placeholder="https://…"></label>
+        <label>Contacto público<input name="contact" placeholder="Correo o teléfono"></label>
+        <label class="full">Oportunidad<textarea name="opportunity" rows="2" placeholder="¿Qué podría resolver una página para este negocio?"></textarea></label>
+        <label>Próxima acción<input name="next"></label>
+        <label>Fecha de seguimiento<input name="due" type="date"></label>
+        <label class="full">Borrador de contacto<textarea name="draft" rows="3"></textarea></label>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="makeDraft">Preparar borrador</button>
+        <button type="button" id="copyDraft">Copiar borrador</button>
+        <button type="submit" value="demo">Guardar y abrir demo</button>
+        <button type="submit" class="primary" value="save">Guardar ficha</button>
+      </div>
+      <p id="recordStatus" role="status" class="muted"></p>
+    </form>
+  </dialog>
+
+  <dialog id="editor" class="editor" aria-labelledby="editor-title">
+    <div class="dialog-head"><h2 id="editor-title">Editar demo</h2><button type="button" class="close" aria-label="Cerrar">×</button></div>
+    <div class="editor-grid">
+      <form id="demoForm">
+        <label>Plantilla<select name="template"></select></label>
+        <label>Título de portada<input name="headline" maxlength="150" required></label>
+        <label>Descripción<textarea name="description" rows="2"></textarea></label>
+        <label>Título de la sección<input name="section" required></label>
+        <label>Servicios o proyectos <small>Una línea por elemento. Usa «Título | descripción».</small><textarea name="items" rows="5"></textarea></label>
+        <label>Foto de portada (URL opcional)<input name="image" type="url" placeholder="https://…"></label>
+        <label>Enlace de contacto (opcional)<input name="link" placeholder="https://…, mailto:… o tel:…"></label>
+        <div class="dialog-actions"><button id="download" type="button">Descargar HTML ↓</button><button class="primary">Guardar demo</button></div>
+        <p id="demoStatus" class="muted" role="status"></p>
+      </form>
+      <iframe id="preview" title="Vista previa de la demo" sandbox></iframe>
+    </div>
+  </dialog>
+</body>
+</html>
