@@ -1,0 +1,20 @@
+import { chatWith, launch, snapshot } from "@/lib/agents";
+import { body, failure } from "@/lib/http";
+import { isAgent } from "@/lib/roster";
+
+export async function GET() {
+  return Response.json(await snapshot());
+}
+
+export async function POST(request: Request) {
+  const { agent, input, mission } = await body(request);
+  if (!isAgent(agent) || typeof input !== "string" || !input.trim() || input.length > 1500 || (mission === true && agent !== "shepard")) {
+    return failure("Indica un agente y una instrucción de hasta 1.500 caracteres.");
+  }
+  try {
+    const output = mission === true ? await launch(input.trim()) : await chatWith(agent, input.trim());
+    return Response.json({ output });
+  } catch (error) {
+    return failure(error instanceof Error ? error.message : "Falló la ejecución.", 502);
+  }
+}

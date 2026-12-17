@@ -1,0 +1,211 @@
+"use client";
+
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, ClipboardCheck, Command, Compass, Copy, Crosshair, MapPin, Moon, PencilRuler, Radar, ShieldCheck, Star, Sun, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { roster, type Agent } from "@/lib/roster";
+import type { snapshot } from "@/lib/agents";
+
+type Snapshot = Awaited<ReturnType<typeof snapshot>>;
+type Entry = Snapshot["prospects"][number];
+type Message = { id: string; input: string; output: string };
+
+const icons = { shepard: Command, arthur: Crosshair, lara: PencilRuler, kratos: ShieldCheck };
+const columns = [
+  { id: "arthur", title: "Bitácora de Arthur", icon: Radar, empty: "Los prospectos nuevos aparecerán aquí." },
+  { id: "lara", title: "Mesa de Lara", icon: PencilRuler, empty: "Aquí toman forma las propuestas." },
+  { id: "kratos", title: "Filtro de Kratos", icon: ShieldCheck, empty: "Las entregas con correcciones aparecen aquí." },
+  { id: "ready", title: "Listos para el Va", icon: ClipboardCheck, empty: "Aquí llegan las demos con sello de Kratos." },
+];
+
+async function request<T>(url: string, payload?: object, method = "POST"): Promise<T> {
+  const response = await fetch(url, payload ? {
+    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  } : { cache: "no-store" });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "No se pudo completar la operación.");
+  return data;
+}
+
+function pitch(entry: Entry) {
+  return "Hola, equipo de " + entry.name + ". Preparé una propuesta de página para " + entry.sector.toLowerCase() + " en " + entry.zone + ". " + entry.diagnosis + " ¿Les comparto la demo para conocer su opinión?";
+}
+
+export function Dashboard({ initial, simulated, localChat }: { initial: Snapshot; simulated: boolean; localChat: boolean }) {
+  const [data, setData] = useState(initial);
+  const [dark, setDark] = useState(false);
+  const [order, setOrder] = useState("");
+  const [stage, setStage] = useState("arthur");
+  const [running, setRunning] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+  const [agent, setAgent] = useState<Agent | null>(null);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("hq-theme") === "dark";
+    document.documentElement.dataset.theme = saved ? "dark" : "light";
+    const frame = requestAnimationFrame(() => setDark(saved));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    let stopped = false;
+    const interval = setInterval(() => {
+      request<Snapshot>("/api/agents/run").then((next) => { if (!stopped) setData(next); }).catch(() => {});
+    }, running || agent ? 900 : 5000);
+    return () => { stopped = true; clearInterval(interval); };
+  }, [running, agent]);
+
+  async function launch(event: FormEvent) {
+    event.preventDefault();
+    if (!order.trim() || running) return;
+    setRunning(true);
+    setNotice("");
+    try {
+      const result = await request<{ output: string }>("/api/agents/run", { agent: "shepard", input: order, mission: true });
+      setData(await request<Snapshot>("/api/agents/run"));
+      setNotice(result.output);
+      setStage("ready");
+      setOrder("");
+    } catch (error) { setNotice((error as Error).message); }
+    finally { setRunning(false); }
+  }
+
+  async function approve(entry: Entry) {
+    setPending(entry.slug);
+    try {
+      await request("/api/prospects/approve", { slug: entry.slug });
+      setData(await request<Snapshot>("/api/agents/run"));
+      setNotice(entry.name + " quedó aprobado.");
+    } catch (error) { setNotice((error as Error).message); }
+    finally { setPending(null); }
+  }
+
+  async function copyPitch(entry: Entry) {
+    try {
+      await navigator.clipboard.writeText(pitch(entry));
+      setNotice("Pitch de " + entry.name + " copiado.");
+    } catch { setNotice("El navegador no permitió acceder al portapapeles."); }
+  }
+
+  return <div className="office">
+    <header className="mast"><div className="mast-inner">
+      <Link className="brand" href="/"><span className="brand-mark"><Command /></span><span>HQ Bogotá<small>Oficina virtual de agentes</small></span></Link>
+      <div className="mast-actions">
+        <span className="system-label"><i />{simulated ? "Datos simulados" : "Google Places conectado"}</span>
+        <button className="icon-button" aria-label={dark ? "Activar modo claro" : "Activar modo oscuro"} onClick={() => {
+          const theme = dark ? "light" : "dark";
+          document.documentElement.dataset.theme = theme;
+          localStorage.setItem("hq-theme", theme);
+          setDark(!dark);
+        }}>{dark ? <Sun /> : <Moon />}</button>
+      </div>
+    </div></header>
+
+    <main className="workspace">
+      <section className="intro">
+        <div><div className="kicker"><Compass /> Operaciones en Bogotá</div><h1>Centro de mando<span>.</span></h1><p>De la búsqueda local a una demo lista para aprobar.</p></div>
+        <div className="intro-location"><MapPin /><span>Bogotá, Colombia<br /><small>Zona de operación</small></span></div>
+      </section>
+
+      <section aria-labelledby="squad" className="section">
+        <div className="section-title"><h2 id="squad">Escuadrón</h2><span>{Object.values(data.agents).filter((item) => item.busy).length} de 4 en actividad</span></div>
+        <div className="squad-grid">{(Object.keys(roster) as Agent[]).map((id) => {
+          const profile = roster[id];
+          const Icon = icons[id];
+          const state = data.agents[id];
+          return <button className="agent-card" key={id} onClick={() => setAgent(id)} aria-label={"Abrir agente " + profile.name}>
+            <div className="agent-top"><span className="agent-icon"><Icon /></span><ArrowUpRight className="agent-open" /></div>
+            <strong>{profile.name}</strong><span className="agent-role">{profile.role}</span>
+            <div className="agent-bottom"><span className={state.busy ? "active-state" : ""}><i />{state.busy ? profile.active : "En espera"}</span><span>{state.count} {state.count === 1 ? "tarea" : "tareas"}</span></div>
+          </button>;
+        })}</div>
+      </section>
+
+      <section aria-labelledby="mission" className="mission">
+        <div className="mission-label"><div className="mission-icon"><ArrowDownRight /></div><div><h2 id="mission">Lanzador de misión</h2><span>Shepard coordina el flujo completo</span></div></div>
+        <form onSubmit={launch} className="mission-form">
+          <input aria-label="Orden para Shepard" required maxLength={250} placeholder="Buscar clínicas estéticas en Usaquén sin web" value={order} onChange={(event) => setOrder(event.target.value)} />
+          <button className="primary" disabled={running}>{running ? "Ejecutando…" : "Lanzar misión"} <ArrowRight /></button>
+        </form>
+      </section>
+
+      <section aria-labelledby="pipeline" className="section pipeline">
+        <div className="section-title"><h2 id="pipeline">Pipeline de Bogotá</h2><span>{data.prospects.length} prospectos</span></div>
+        <div className="mobile-stages" aria-label="Etapas del pipeline">{columns.map((column) =>
+          <button key={column.id} type="button" aria-pressed={stage === column.id} onClick={() => setStage(column.id)}>{column.title}</button>)}</div>
+        <div className="pipeline-grid">{columns.map(({ id, title, empty, icon: Icon }) => {
+          const entries = data.prospects.filter((entry) => entry.stage === id);
+          return <section key={id} aria-label={title} className={"lane" + (stage === id ? " lane-selected" : "")}>
+            <div className="lane-heading"><Icon /><h3>{title}</h3><span>{entries.length}</span></div>
+            {entries.length ? entries.map((entry) => <article className="prospect" key={entry.slug}>
+              <div className="prospect-meta">{entry.sector}{entry.source === "sample" && <span>Simulación</span>}</div>
+              <h4>{entry.name}</h4>
+              <div className="prospect-detail"><MapPin /> {entry.zone}{entry.rating !== null && <><Star /> {entry.rating.toFixed(1)} <span>({entry.reviews ?? 0})</span></>}</div>
+              <p>{id === "kratos" || id === "ready" ? entry.verdict : entry.diagnosis}</p>
+              {id === "arthur" && <div className="prospect-contact">{entry.phone || "Contacto simulado"} · {entry.website ? <a href={entry.website} target="_blank" rel="noreferrer">Ver sitio</a> : "Sin web en ficha"}</div>}
+              <div className="prospect-actions">
+                <a href={"/demo/" + encodeURIComponent(entry.slug)}>Ver demo <ArrowUpRight /></a>
+                {id === "ready" && <button onClick={() => copyPitch(entry)} title="Copiar pitch de WhatsApp" aria-label={"Copiar pitch de " + entry.name}><Copy /></button>}
+              </div>
+              {id === "ready" && (entry.approvedAt ? <div className="approved"><Check /> Aprobado</div> : <button className="primary approve" disabled={pending === entry.slug} onClick={() => approve(entry)}>Dar el Va <ChevronRight /></button>)}
+            </article>) : <div className="empty">{empty}</div>}
+          </section>;
+        })}</div>
+      </section>
+      <p className="feedback" role="status">{notice}</p>
+    </main>
+    {agent && <AgentDrawer key={agent} agent={agent} local={localChat} onClose={() => setAgent(null)} />}
+  </div>;
+}
+
+function AgentDrawer({ agent, local, onClose }: { agent: Agent; local: boolean; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [view, setView] = useState<"chat" | "profile">("chat");
+  const [activity, setActivity] = useState<Message[]>([]);
+  const [profile, setProfile] = useState("");
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [feedback, setFeedback] = useState("");
+
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    let stopped = false;
+    request<{ profile: string; activity: Message[] }>("/api/agents/" + agent).then((result) => {
+      if (!stopped) { setActivity(result.activity); setProfile(result.profile); setLoaded(true); }
+    }).catch((error) => { if (!stopped) setFeedback(error.message); });
+    return () => { stopped = true; };
+  }, [agent]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setFeedback("");
+    try {
+      if (view === "profile") {
+        await request("/api/agents/" + agent, { profile }, "PUT");
+        setFeedback("Perfil guardado.");
+      } else {
+        const { output } = await request<{ output: string }>("/api/agents/run", { agent, input });
+        setActivity((previous) => [...previous, { id: crypto.randomUUID(), input, output }]);
+        setInput("");
+      }
+    } catch (error) { setFeedback((error as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  return <dialog ref={dialog} className="drawer" onClose={onClose} aria-labelledby="drawer-title">
+    <header className="drawer-head"><div><span className="kicker">{roster[agent].role}</span><h2 id="drawer-title">{roster[agent].name}</h2></div><button className="icon-button" onClick={() => dialog.current?.close()} aria-label="Cerrar"><X /></button></header>
+    <div className="drawer-tabs"><button aria-pressed={view === "chat"} disabled={busy} onClick={() => setView("chat")}>Chat aislado</button><button aria-pressed={view === "profile"} disabled={busy} onClick={() => setView("profile")}>Perfil Markdown</button></div>
+    <form className="drawer-body" onSubmit={submit}>
+      {view === "chat" ? <>
+        {local && <p className="chat-mode">Modo local · respuestas predefinidas</p>}
+        <div className="messages" aria-live="polite">{activity.length ? activity.map((entry) => <div key={entry.id}><p className="user-message">{entry.input}</p><p>{entry.output}</p></div>) : <p>{loaded ? "Inicia una conversación con este agente." : "Cargando conversación…"}</p>}</div>
+        <textarea required maxLength={1500} rows={3} aria-label="Mensaje" value={input} onChange={(event) => setInput(event.target.value)} placeholder="Escribe una instrucción…" />
+      </> : <textarea className="profile-editor" required maxLength={12000} aria-label="Perfil Markdown" disabled={!loaded} value={profile} onChange={(event) => setProfile(event.target.value)} />}
+      <button className="primary" disabled={busy || !loaded}>{busy ? "Procesando…" : view === "chat" ? "Enviar mensaje" : "Guardar perfil"} <ArrowRight /></button>
+      <span role="status">{feedback}</span>
+    </form>
+  </dialog>;
+}

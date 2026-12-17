@@ -1,18 +1,27 @@
-# Oficina Virtual
+# HQ Bogotá — Oficina Virtual de Agentes
 
-Proyecto para organizar y automatizar el trabajo de un estudio que vende y desarrolla páginas web para negocios.
+Centro de mando local para prospectar negocios de Bogotá, preparar demos y revisar propuestas antes de aprobarlas.
 
-## Abrir la primera versión
+## Arranque local
 
-Abre `index.html` en el navegador. Desde **Prospectos** puedes registrar una empresa, preparar un borrador de contacto y abrir un editor de demos. Las fichas y las demos guardadas se almacenan en el navegador. Los tres prospectos iniciales son ficticios.
+Requiere Node.js 20.19, 22.12 o 24 y npm. En Windows PowerShell se puede usar `npm.cmd`.
 
-- `index.html` contiene las pantallas y formularios.
-- `src/oficina.js` gestiona el tablero, las fichas y el editor.
-- `src/demos.js` contiene las plantillas y genera el HTML descargable.
-- `src/demo-style.js` contiene los estilos adaptados de la página de constructora. `src/oficina.css` da estilo a la oficina.
+```powershell
+Copy-Item .env.example .env
+npm install
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
 
-## Próxima versión
+Abre [http://localhost:3000](http://localhost:3000). Prueba «Buscar clínicas estéticas en Usaquén sin web». El seed es idempotente y precarga tres propuestas ficticias.
 
-Una oficina 2D con puestos para Coordinación, Prospección, Ventas, Producción y Revisión. La primera tarea será buscar negocios de un sector y una ciudad, guardar las fuentes en fichas, preparar borradores y generar una demo para la empresa elegida. Cada puesto mostrará su tarea, su estado y lo que entregó. El usuario aprueba los mensajes y las publicaciones.
+- `GOOGLE_PLACES_API_KEY` habilita Text Search (New). Sin clave, las búsquedas generan fichas simuladas etiquetadas. En Google, el filtro de zona combina la consulta textual con un rectángulo de Bogotá.
+- `OPENAI_API_KEY` habilita respuestas de agente basadas en sus perfiles Markdown. Opcionalmente define `OPENAI_MODEL`. Sin clave, las tareas y el chat usan respuestas locales predefinidas.
+- Los servicios de cada demo son ejemplos para confirmar con el negocio. El CTA a WhatsApp se activa para fichas reales con un móvil colombiano.
+- Los perfiles de `agents/` se editan en el drawer de cada agente y requieren acceso de escritura local. La oficina está pensada para ejecutarse en localhost. Las demos se pueden abrir por URL y la aprobación registra el visto bueno en SQLite.
+- `npm run lint` y `npm run build` verifican el código. La versión estática anterior sigue disponible en `index.html`.
 
-El tablero y el editor actuales forman la base de ese flujo. La ejecución de los agentes y sus traspasos quedan pendientes de implementación.
+## Integraciones
+
+[Google Places Text Search (New)](https://developers.google.com/maps/documentation/places/web-service/text-search) · [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses)
