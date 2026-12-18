@@ -3,6 +3,7 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, ClipboardCheck, Command, Compass, Copy, Crosshair, MapPin, Moon, PencilRuler, Radar, ShieldCheck, Star, Sun, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { parseOrder } from "@/lib/query";
 import { roster, type Agent } from "@/lib/roster";
 import type { snapshot } from "@/lib/agents";
 
@@ -27,11 +28,15 @@ async function request<T>(url: string, payload?: object, method = "POST"): Promi
   return data;
 }
 
-function pitch(entry: Entry) {
-  return "Hola, equipo de " + entry.name + ". Preparé una propuesta de página para " + entry.sector.toLowerCase() + " en " + entry.zone + ". " + entry.diagnosis + " ¿Les comparto la demo para conocer su opinión?";
+function pitch(entry: Entry, origin: string) {
+  const url = new URL("/demo/" + encodeURIComponent(entry.slug), origin);
+  return "Hola, equipo de " + entry.name + ". Soy Daniel. Preparé una propuesta de sitio para su negocio en " +
+    entry.zone + ", con su ubicación y un acceso directo para consultas. Pueden verla aquí: " +
+    url.href + ". ¿Les interesa que la revisemos juntos?";
 }
 
-export function Dashboard({ initial, simulated, localChat }: { initial: Snapshot; simulated: boolean; localChat: boolean }) {
+
+export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initial: Snapshot; simulated: boolean; localChat: boolean; demoOrigin?: string }) {
   const [data, setData] = useState(initial);
   const [dark, setDark] = useState(false);
   const [order, setOrder] = useState("");
@@ -59,13 +64,16 @@ export function Dashboard({ initial, simulated, localChat }: { initial: Snapshot
   async function launch(event: FormEvent) {
     event.preventDefault();
     if (!order.trim() || running) return;
+    const searchOnly = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "search";
     setRunning(true);
     setNotice("");
     try {
-      const result = await request<{ output: string }>("/api/agents/run", { agent: "shepard", input: order, mission: true });
+      const message = searchOnly
+        ? (await request<{ report: string }>("/api/places/search", parseOrder(order))).report
+        : (await request<{ output: string }>("/api/agents/run", { agent: "shepard", input: order, mission: true })).output;
       setData(await request<Snapshot>("/api/agents/run"));
-      setNotice(result.output);
-      setStage("ready");
+      setNotice(message);
+      setStage(searchOnly ? "arthur" : "ready");
       setOrder("");
     } catch (error) { setNotice((error as Error).message); }
     finally { setRunning(false); }
@@ -81,10 +89,22 @@ export function Dashboard({ initial, simulated, localChat }: { initial: Snapshot
     finally { setPending(null); }
   }
 
+  async function design(entry: Entry) {
+    setPending(entry.slug);
+    setNotice("");
+    try {
+      const result = await request<{ output: string }>("/api/agents/run", { agent: "lara", slug: entry.slug });
+      setData(await request<Snapshot>("/api/agents/run"));
+      setStage(result.output.startsWith("Está listo.") ? "ready" : "kratos");
+      setNotice(result.output);
+    } catch (error) { setNotice((error as Error).message); }
+    finally { setPending(null); }
+  }
+
   async function copyPitch(entry: Entry) {
     try {
-      await navigator.clipboard.writeText(pitch(entry));
-      setNotice("Pitch de " + entry.name + " copiado.");
+      await navigator.clipboard.writeText(pitch(entry, demoOrigin || window.location.origin));
+      setNotice("Mensaje de " + entry.name + " copiado." + (demoOrigin ? "" : " El enlace usa la dirección actual de la oficina."));
     } catch { setNotice("El navegador no permitió acceder al portapapeles."); }
   }
 
@@ -126,12 +146,14 @@ export function Dashboard({ initial, simulated, localChat }: { initial: Snapshot
         <div className="mission-label"><div className="mission-icon"><ArrowDownRight /></div><div><h2 id="mission">Lanzador de misión</h2><span>Shepard coordina el flujo completo</span></div></div>
         <form onSubmit={launch} className="mission-form">
           <input aria-label="Orden para Shepard" required maxLength={250} placeholder="Buscar clínicas estéticas en Usaquén sin web" value={order} onChange={(event) => setOrder(event.target.value)} />
-          <button className="primary" disabled={running}>{running ? "Ejecutando…" : "Lanzar misión"} <ArrowRight /></button>
+          <button className="icon-button search-button" type="submit" value="search" disabled={running}><Radar /> Buscar</button>
+          <button className="primary" type="submit" value="mission" disabled={running}>{running ? "Ejecutando…" : "Lanzar misión"} <ArrowRight /></button>
         </form>
       </section>
 
       <section aria-labelledby="pipeline" className="section pipeline">
         <div className="section-title"><h2 id="pipeline">Pipeline de Bogotá</h2><span>{data.prospects.length} prospectos</span></div>
+        {data.fieldLog && <p className="field-log">{data.fieldLog}</p>}
         <div className="mobile-stages" aria-label="Etapas del pipeline">{columns.map((column) =>
           <button key={column.id} type="button" aria-pressed={stage === column.id} onClick={() => setStage(column.id)}>{column.title}</button>)}</div>
         <div className="pipeline-grid">{columns.map(({ id, title, empty, icon: Icon }) => {
@@ -139,15 +161,16 @@ export function Dashboard({ initial, simulated, localChat }: { initial: Snapshot
           return <section key={id} aria-label={title} className={"lane" + (stage === id ? " lane-selected" : "")}>
             <div className="lane-heading"><Icon /><h3>{title}</h3><span>{entries.length}</span></div>
             {entries.length ? entries.map((entry) => <article className="prospect" key={entry.slug}>
-              <div className="prospect-meta">{entry.sector}{entry.source === "sample" && <span>Simulación</span>}</div>
+              <div className="prospect-meta">{entry.sector}{entry.source === "sample" ? <span>Simulación</span> : <span>Prioridad {entry.priority}</span>}</div>
               <h4>{entry.name}</h4>
               <div className="prospect-detail"><MapPin /> {entry.zone}{entry.rating !== null && <><Star /> {entry.rating.toFixed(1)} <span>({entry.reviews ?? 0})</span></>}</div>
               <p>{id === "kratos" || id === "ready" ? entry.verdict : entry.diagnosis}</p>
               {id === "arthur" && <div className="prospect-contact">{entry.phone || "Contacto simulado"} · {entry.website ? <a href={entry.website} target="_blank" rel="noreferrer">Ver sitio</a> : "Sin web en ficha"}</div>}
               <div className="prospect-actions">
-                <a href={"/demo/" + encodeURIComponent(entry.slug)}>Ver demo <ArrowUpRight /></a>
-                {id === "ready" && <button onClick={() => copyPitch(entry)} title="Copiar pitch de WhatsApp" aria-label={"Copiar pitch de " + entry.name}><Copy /></button>}
+                {(entry.stage !== "arthur" || entry.source === "sample") && <a href={"/demo/" + encodeURIComponent(entry.slug)}>Ver demo <ArrowUpRight /></a>}
+                {id === "ready" && <button onClick={() => copyPitch(entry)} aria-label={"Copiar mensaje de WhatsApp para " + entry.name}><Copy /> Copiar mensaje de WhatsApp</button>}
               </div>
+              {id !== "ready" && <button className="primary approve" disabled={pending !== null} onClick={() => design(entry)}>{pending === entry.slug ? "En proceso…" : id === "arthur" ? "Enviar a Lara" : "Revisar demo"} <ChevronRight /></button>}
               {id === "ready" && (entry.approvedAt ? <div className="approved"><Check /> Aprobado</div> : <button className="primary approve" disabled={pending === entry.slug} onClick={() => approve(entry)}>Dar el Va <ChevronRight /></button>)}
             </article>) : <div className="empty">{empty}</div>}
           </section>;

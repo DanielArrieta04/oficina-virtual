@@ -152,3 +152,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+.search-button { width: auto; height: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; font-size: 13px; font-weight: 650; }
+.field-log { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+.prospect-actions { flex-wrap: wrap; justify-content: flex-start; }

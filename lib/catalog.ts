@@ -8,11 +8,14 @@ export function normalize(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-export function proposedServices(sector: string) {
-  const value = normalize(sector);
-  if (/odont|dental/.test(value)) return samples[0].services;
-  if (/restaura|gastro|cafeter/.test(value)) return samples[1].services;
-  if (/construc|arquitect|remodel/.test(value)) return samples[2].services;
+export function proposedServices(sector: string, types: string[] = []) {
+  const value = normalize(sector + " " + types.join(" "));
+  if (/odont|dentist|dental/.test(value)) return samples[0].services;
+  if (/restaura|restaurant|gastro|cafeter|cafe/.test(value)) return samples[1].services;
+  if (/construc|arquitect|remodel|general_contractor/.test(value)) return samples[2].services;
   if (/clinic|estetic|salud/.test(value)) return ["Consulta de servicios", "Información para la primera visita", "Solicitud de cita"];
-  return ["Información de servicios", "Consultas y cotizaciones"];
+  if (/gym|gimnas|fitness/.test(value)) return ["Clases y horarios", "Planes de entrenamiento", "Visita a las instalaciones"];
+  if (/veterinar/.test(value)) return ["Consulta veterinaria", "Controles preventivos", "Orientación para la primera cita"];
+  if (/salon|belleza|hair_care/.test(value)) return ["Servicios de cuidado personal", "Opciones de tratamiento", "Reserva de citas"];
+  return ["Opciones de " + sector.toLowerCase(), "Disponibilidad y cotización en Bogotá"];
 }

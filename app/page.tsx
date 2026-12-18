@@ -5,5 +5,5 @@ import { Dashboard } from "./dashboard";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  return <Dashboard initial={await snapshot()} simulated={simulated()} localChat={!process.env.OPENAI_API_KEY?.trim()} />;
+  return <Dashboard initial={await snapshot()} simulated={simulated()} localChat={!process.env.OPENAI_API_KEY?.trim()} demoOrigin={process.env.DEMO_PUBLIC_ORIGIN || undefined} />;
 }

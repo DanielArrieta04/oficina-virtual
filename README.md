@@ -25,3 +25,7 @@ Abre [http://localhost:3000](http://localhost:3000). Prueba «Buscar clínicas e
 ## Integraciones
 
 [Google Places Text Search (New)](https://developers.google.com/maps/documentation/places/web-service/text-search) · [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses)
+
+En el lanzador, **Buscar** guarda resultados en la Bitácora de Arthur. **Enviar a Lara** genera la propuesta y la pasa a Kratos. **Lanzar misión** ejecuta ambas etapas. La prioridad indica si la ficha carece de web, enlaza un canal social o ya enlaza un dominio propio.
+
+El pitch usa la dirección actual de la oficina. Configura `DEMO_PUBLIC_ORIGIN` únicamente si ya sirves las demos desde una dirección accesible para el destinatario. Copiar el mensaje no publica la demo ni envía WhatsApp.
