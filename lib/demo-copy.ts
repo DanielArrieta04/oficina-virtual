@@ -3,6 +3,7 @@ import { normalize } from "./catalog";
 
 export type DemoCopy = {
   layout?: DemoLayout;
+  designSystem?: string;
   headline: string;
   introduction: string;
   services: { title: string; description: string }[];
@@ -83,7 +84,8 @@ export function isDemoCopy(value: unknown): value is DemoCopy {
   if (!value || typeof value !== "object") return false;
   const copy = value as Partial<DemoCopy>;
   const valid = (text: unknown, max: number) => typeof text === "string" && text.trim().length > 0 && text.length <= max;
-  return (copy.layout === undefined || isDemoLayout(copy.layout)) && valid(copy.headline, 90) && valid(copy.introduction, 260) && valid(copy.trust, 260)
+  return (copy.layout === undefined || isDemoLayout(copy.layout))
+    && (copy.designSystem === undefined || typeof copy.designSystem === "string") && valid(copy.headline, 90) && valid(copy.introduction, 260) && valid(copy.trust, 260)
     && Array.isArray(copy.services) && copy.services.length >= 3 && copy.services.length <= 4
     && copy.services.every((service) => service && valid(service.title, 65) && valid(service.description, 190));
 }

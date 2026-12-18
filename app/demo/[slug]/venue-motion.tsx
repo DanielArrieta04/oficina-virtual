@@ -40,7 +40,7 @@ export function MagneticButton({ href, children }: { href: string; children: Rea
 }
 
 export function OdometerMetric({ value, decimals = 0 }: { value: number; decimals?: number }) {
-  const visual = useRef<HTMLSpanElement>(null);
+  const visual = useRef<HTMLElement>(null);
   const final = new Intl.NumberFormat("es-CO", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
   useEffect(() => {
     const target = visual.current;
@@ -60,9 +60,10 @@ export function OdometerMetric({ value, decimals = 0 }: { value: number; decimal
       const tick = (now: number) => {
         const fraction = Math.min(1, (now - start) / 350);
         const eased = 1 - (1 - fraction) ** 3;
+        if (fraction >= 1) { finish(); return; }
         const text = format.format(value * eased);
         if (target.textContent !== text) target.textContent = text;
-        if (fraction < 1) frame = requestAnimationFrame(tick);
+        frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
     }, { threshold: .45 });
@@ -74,7 +75,7 @@ export function OdometerMetric({ value, decimals = 0 }: { value: number; decimal
       finish();
     };
   }, [value, decimals, final]);
-  return <span className="venue-metric"><span className="sr-only">{final}</span><span ref={visual} aria-hidden="true">{final}</span></span>;
+  return <span className="venue-metric"><span className="sr-only">{final}</span><bdi dir="ltr" ref={visual} aria-hidden="true">{final}</bdi></span>;
 }
 
 export function HoverImageReveal({ children, photos }: { children: ReactNode; photos: string[] }) {

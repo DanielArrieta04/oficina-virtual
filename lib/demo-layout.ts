@@ -6,6 +6,7 @@ export const demoLayouts = {
   estudio: "Estudio arquitectónico",
   nocturno: "Dark luxury",
   swift: "SwiftBento Premium",
+  cinematic: "Cinematic Stage",
 } as const;
 
 export type DemoLayout = keyof typeof demoLayouts;

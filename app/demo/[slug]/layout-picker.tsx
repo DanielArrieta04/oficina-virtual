@@ -3,9 +3,8 @@
 import { Check, Copy, PanelsTopLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { demoLayouts, isDemoLayout, type DemoLayout } from "@/lib/demo-layout";
 
-export function LayoutPicker({ selected, publicOrigin }: { selected: DemoLayout; publicOrigin?: string }) {
+export function LayoutPicker({ selected, options, publicOrigin }: { selected: string; options: { label: string; value: string }[]; publicOrigin?: string }) {
   const router = useRouter();
   const [feedback, setFeedback] = useState("");
 
@@ -26,14 +25,14 @@ export function LayoutPicker({ selected, publicOrigin }: { selected: DemoLayout;
       <span className="sr-only">Cambiar estilo de la demo</span>
       <select value={selected} onChange={(event) => {
         const layout = event.target.value;
-        if (!isDemoLayout(layout)) return;
+        if (!options.some((option) => option.value === layout)) return;
         setFeedback("");
         const url = new URL(window.location.href);
         url.searchParams.set("estilo", layout);
         url.searchParams.set("editar", "1");
         router.replace(url.pathname + url.search + url.hash, { scroll: false });
       }}>
-        {Object.entries(demoLayouts).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        {options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
       </select>
     </label>
     <button type="button" onClick={copyClientLink} aria-label="Copiar enlace para el cliente" title="Copiar enlace para el cliente">

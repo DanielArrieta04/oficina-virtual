@@ -6,9 +6,9 @@ import { notFound } from "next/navigation";
 import { mapsLink, whatsappUrl } from "@/lib/contact";
 import { db } from "@/lib/db";
 import { demoTheme, demoThemes, editorialCopy, genericDemoCopy, isDemoCopy } from "@/lib/demo-copy";
-import { isDemoLayout, recommendLayout } from "@/lib/demo-layout";
+import { recommendLayout } from "@/lib/demo-layout";
 import { normalize } from "@/lib/catalog";
-import { venueDesign } from "@/lib/venue-design";
+import { designOptions, listDesignSystems, pickDesignSystem } from "@/lib/design-systems";
 import { HoverImageReveal, MagneticButton, OdometerMetric, SplitTextReveal, StickyGlassNavbar } from "./venue-motion";
 import { LayoutPicker } from "./layout-picker";
 import { Reservation } from "./reservation";
@@ -29,12 +29,21 @@ export default async function Demo({ params, searchParams }: {
   const sector = demoTheme(entry.sector);
   const theme = demoThemes[sector];
   const copy = isDemoCopy(entry.demoCopy) && !genericDemoCopy(entry.demoCopy) ? entry.demoCopy : editorialCopy(entry);
-  const layout = isDemoLayout(estilo) ? estilo : copy.layout ?? recommendLayout(entry.sector, entry.name);
-  const { id: system, tokens } = await venueDesign(layout);
+  const systems = await listDesignSystems();
+  const { system, layout, selected } = pickDesignSystem(
+    systems, copy.layout ?? recommendLayout(entry.sector, entry.name),
+    typeof estilo === "string" ? estilo : undefined, copy.designSystem,
+  );
+  const { tokens } = system;
+  const rhythm = tokens.surfaceRhythm;
   const designStyle = {
     "--paper": tokens.paper, "--ink": tokens.ink, "--tone": tokens.accent, "--accent-copy": tokens.accentText,
-    "--button-ink": tokens.buttonInk, "--card": tokens.surface, "--line": tokens.line, "--venue-radius": tokens.radius,
-    "--venue-tracking": tokens.tracking,
+    "--action-bg": tokens.actionBg, "--action-text": tokens.actionText,
+    "--card": tokens.surface, "--line": tokens.line, "--venue-radius": tokens.cardRadius, "--pill-radius": tokens.pillRadius,
+    "--venue-tracking": tokens.tracking, "--font-heading": tokens.fontHeading, "--font-body": tokens.fontBody,
+    "--stage-bg": rhythm?.stage, "--stage-ink": rhythm?.stageInk, "--stage-card": rhythm?.stageCard,
+    "--band-bg": rhythm?.band, "--band-ink": rhythm?.bandInk, "--band-card": rhythm?.bandCard,
+    colorScheme: tokens.colorScheme,
   } as CSSProperties;
   const dining = sector === "food";
   const barber = /barber/.test(normalize(entry.sector + " " + entry.name));
@@ -63,7 +72,7 @@ export default async function Demo({ params, searchParams }: {
   </StickyGlassNavbar>;
   const image = <figure className="venue-photo">
     <Image src={"https://images.unsplash.com/" + photo.id + "?auto=format&fit=crop&w=1920&q=85"} alt={photo.alt}
-      fill preload unoptimized sizes={layout === "editorial" || layout === "estudio" ? "100vw" : "(max-width: 800px) 100vw, 55vw"} />
+      fill preload unoptimized sizes={layout === "editorial" || layout === "estudio" || layout === "cinematic" ? "100vw" : "(max-width: 800px) 100vw, 55vw"} />
   </figure>;
   const action = <MagneticButton href="#ubicacion">{whatsapp ? theme.action : "Ver ubicación"} <ArrowUpRight /></MagneticButton>;
   const title = <div className="venue-headline">
@@ -105,8 +114,8 @@ export default async function Demo({ params, searchParams }: {
   const form = whatsapp && <div className="venue-booking"><h3>{theme.formTitle}</h3><Reservation whatsapp={whatsapp} name={entry.name} dining={dining} instant={layout === "swift"} /></div>;
   const contact = <section className="venue-contact" id="ubicacion"><h2>Ubicación y contacto</h2><div className="venue-contact-grid">{visit}{form}</div></section>;
 
-  return <main id="inicio" className={"venue venue-" + sector + " layout-" + layout} data-layout={layout} data-design-system={system} data-texture={tokens.texture} style={designStyle}>
-    {(editar === "1" || estilo === undefined) && <LayoutPicker selected={layout} publicOrigin={process.env.DEMO_PUBLIC_ORIGIN || undefined} />}
+  return <main id="inicio" className={"venue venue-" + sector + " layout-" + layout} data-layout={layout} data-design-system={system.slug} data-texture={tokens.texture} style={designStyle}>
+    {(editar === "1" || estilo === undefined) && <LayoutPicker selected={selected} options={designOptions(systems)} publicOrigin={process.env.DEMO_PUBLIC_ORIGIN || undefined} />}
     {navigation}
     {layout === "editorial" && <>
 
@@ -142,6 +151,30 @@ export default async function Demo({ params, searchParams }: {
       <section className="swift-hero"><div>{title}{action}</div>{image}</section>
       {services}{contact}{reviews}
     </div>}
+    {layout === "cinematic" && <>
+      <div className="cinematic-stage">
+        <section className="cinematic-hero venue-shell">
+          {title}
+          <div className="cinematic-actions">{action}<a href="#servicios" className="venue-text-link">Ver servicios <ArrowDown /></a></div>
+          {image}
+        </section>
+        {score !== null && <div className="cinematic-proof"><div className="venue-shell cinematic-metrics">
+          <a className="cinematic-tile" href="#resenas"><small>Calificación en Google Maps</small><strong><OdometerMetric value={score} decimals={1} /> <Star aria-hidden="true" /></strong></a>
+          {entry.reviews !== null && <a className="cinematic-tile" href="#resenas"><small>Reseñas publicadas</small><strong><OdometerMetric value={entry.reviews} /></strong></a>}
+        </div></div>}
+      </div>
+      <div className="cinematic-conversion">
+        <div className="venue-shell">
+          {services}
+          {score !== null && <section className="venue-reviews cinematic-trust" id="resenas">
+            <div><h2>Opiniones en Google Maps</h2><p>{copy.trust}</p>
+              {map && <a className="venue-text-link" href={map} target="_blank" rel="noreferrer">Leer reseñas <ArrowUpRight /></a>}
+            </div>
+          </section>}
+          {contact}
+        </div>
+      </div>
+    </>}
     <nav className="venue-thumb-bar" aria-label="Acciones rápidas">
       <a className="venue-thumb-map" href={directions || "#ubicacion"} target={directions ? "_blank" : undefined} rel={directions ? "noreferrer" : undefined}><Route /> {directions ? "Cómo llegar" : "Ubicación"}</a>
       <a className="venue-button" href={whatsapp || "#ubicacion"} target={whatsapp ? "_blank" : undefined} rel={whatsapp ? "noreferrer" : undefined}><MessageCircle /> {whatsapp ? dining ? "Reservar" : "WhatsApp" : "Ver contacto"}</a>
