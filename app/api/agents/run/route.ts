@@ -7,11 +7,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const { agent, input, mission, slug } = await body(request);
+  const { agent, input, mission, slug, regenerate } = await body(request);
   if (agent === "lara" && typeof slug === "string" && slug.length > 0 && slug.length <= 255) {
     try {
-      const output = await designProspect(slug);
-      return output === null ? failure("Prospecto no encontrado.", 404) : Response.json({ output });
+      const result = await designProspect(slug, regenerate === true);
+      return result === null ? failure("Prospecto no encontrado.", 404) : Response.json(result);
     } catch (error) {
       return failure(error instanceof Error ? error.message : "Falló la propuesta.", 502);
     }

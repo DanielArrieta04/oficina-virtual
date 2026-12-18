@@ -21,6 +21,8 @@ model Prospect {
   mapsUrl    String?
   diagnosis  String
   services   Json
+  demoCopy   Json?
+  hours      Json?
   stage      String
   verdict    String?
   approvedAt DateTime?

@@ -1,0 +1,2 @@
+ALTER TABLE "Prospect" ADD COLUMN "demoCopy" JSONB;
+ALTER TABLE "Prospect" ADD COLUMN "hours" JSONB;

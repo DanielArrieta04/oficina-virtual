@@ -6,13 +6,13 @@ import type { Search } from "./query";
 export type Lead = {
   slug: string; name: string; zone: string; sector: string; address: string;
   phone: string; website: string | null; rating: number | null; reviews: number | null;
-  source: string; mapsUrl: string | null; diagnosis: string; services: string[];
+  source: string; mapsUrl: string | null; diagnosis: string; services: string[]; hours?: string[];
 };
 
 type Place = {
   id: string; displayName?: { text: string }; formattedAddress?: string;
   internationalPhoneNumber?: string; nationalPhoneNumber?: string; websiteUri?: string;
-  rating?: number; userRatingCount?: number; googleMapsUri?: string; types?: string[]; businessStatus?: string;
+  rating?: number; userRatingCount?: number; googleMapsUri?: string; types?: string[]; regularOpeningHours?: { weekdayDescriptions?: string[] }; businessStatus?: string;
 };
 
 export const simulated = () => !process.env.GOOGLE_PLACES_API_KEY?.trim();
@@ -36,7 +36,7 @@ export async function searchPlaces({ sector, zone, withoutWebsite }: Search): Pr
     method: "POST",
     headers: {
       "Content-Type": "application/json", "X-Goog-Api-Key": process.env.GOOGLE_PLACES_API_KEY!.trim(),
-      "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.internationalPhoneNumber,places.nationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,places.types,places.googleMapsUri,places.businessStatus",
+      "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.internationalPhoneNumber,places.nationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,places.types,places.googleMapsUri,places.businessStatus,places.regularOpeningHours",
     },
     body: JSON.stringify({
       textQuery: sector + " en " + zone + ", Bogotá, Colombia",
@@ -61,6 +61,7 @@ export async function searchPlaces({ sector, zone, withoutWebsite }: Search): Pr
       mapsUrl: place.googleMapsUri ?? null,
       diagnosis: opportunity[priority(place.websiteUri ?? null)],
       services: proposedServices(sector, place.types),
+      hours: place.regularOpeningHours?.weekdayDescriptions,
     })).sort((a, b) => rank(a.website) - rank(b.website));
 }
 
@@ -72,4 +73,20 @@ const opportunity = {
 
 export function rank(website: string | null) {
   return ["alta", "media", "baja"].indexOf(priority(website));
+}
+
+export async function placeHours(slug: string) {
+  const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  if (!key) return undefined;
+  try {
+    const response = await fetch("https://places.googleapis.com/v1/places/" + encodeURIComponent(slug) + "?languageCode=es", {
+      headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "regularOpeningHours" },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return undefined;
+    const place = await response.json() as Place;
+    return place.regularOpeningHours?.weekdayDescriptions;
+  } catch {
+    return undefined;
+  }
 }

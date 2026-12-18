@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import type { Prospect } from "@/generated/prisma/client";
-import { mapsLink, priority, whatsappUrl } from "./contact";
-import { rank, searchPlaces } from "./places";
+import { reviewDemo, writeDemo } from "./demo-agents";
+import { priority } from "./contact";
+import { placeHours, rank, searchPlaces } from "./places";
 import { parseOrder, type Search } from "./query";
 import { roster, seal, type Agent } from "./roster";
 
@@ -76,7 +77,7 @@ export async function prospectSearch(search: Search) {
     await db.$transaction([
       ...prospects.map((lead) => db.prospect.upsert({
         // Para Google, slug es el ID de Place, estable entre búsquedas.
-        where: { slug: lead.slug }, update: {}, create: { ...lead, stage: "arthur" },
+        where: { slug: lead.slug }, update: { hours: lead.hours }, create: { ...lead, stage: "arthur" },
       })),
       db.activity.update({ where: { id: task.id }, data: { output: report, status: "prospected" } }),
     ]);
@@ -88,53 +89,57 @@ export async function prospectSearch(search: Search) {
   }
 }
 
-function audit(entry: Prospect) {
-  const services = Array.isArray(entry.services) ? entry.services : [];
-  if (!entry.name.trim() || !entry.address.trim() || services.length < 2 || services.some((item) => typeof item !== "string" || !item.trim())) {
-    return "Inaceptable. Corrige esto: ficha o servicios incompletos.";
+async function demoTask<T>(agent: "lara" | "kratos", name: string, action: (profile: string) => Promise<T>, summarize: (result: T) => string) {
+  const task = await db.activity.create({ data: { agent, input: name, output: "", status: "running" } });
+  try {
+    const result = await action(await readProfile(agent));
+    await db.activity.update({ where: { id: task.id }, data: { output: summarize(result), status: "done" } });
+    return result;
+  } catch (error) {
+    await db.activity.update({ where: { id: task.id }, data: { output: "Se interrumpió la ejecución.", status: "error" } });
+    throw error;
   }
-  if (/lorem ipsum|soluciones innovadoras|lleva tu negocio al siguiente nivel|calidad que mereces/i.test([entry.name, ...services].join(" "))) {
-    return "Inaceptable. Corrige esto: sustituye el texto genérico por información del negocio.";
+}
+
+async function generateDemo(entry: Prospect, regenerate: boolean) {
+  const { copy, provider } = await demoTask("lara", entry.name,
+    (profile) => writeDemo(entry, profile, regenerate), (result) => result.provider);
+  const review = await demoTask("kratos", entry.name,
+    (profile) => reviewDemo(entry, copy, profile, provider === "Gemini 2.5 Flash", regenerate),
+    (result) => result.provider + " · " + result.verdict);
+  const accepted = review.verdict === seal;
+  const output = review.verdict + " · Lara: " + provider + " · Kratos: " + review.provider;
+  if (regenerate && !accepted && entry.stage === "ready" && entry.demoCopy) {
+    return { output: output + " · Se conservó la versión anterior.", updated: false, accepted: false };
   }
-  if (entry.source === "google" && !mapsLink(entry.mapsUrl)) {
-    return "Inaceptable. Corrige esto: la ficha de Google Maps requiere un enlace válido.";
-  }
-  if (entry.source === "google" && !whatsappUrl(entry.phone, entry.website, entry.name)) {
-    return "Inaceptable. Corrige esto: confirma un WhatsApp del negocio. El teléfono de Google no permite construir el enlace.";
-  }
-  return seal;
+  const hours = entry.source === "google" && !entry.hours ? await placeHours(entry.slug) : undefined;
+  const changes = await db.prospect.updateMany({
+    where: { slug: entry.slug, updatedAt: entry.updatedAt },
+    data: { demoCopy: copy, hours, verdict: review.verdict, stage: accepted ? "ready" : "kratos", approvedAt: null },
+  });
+  if (!changes.count) throw new Error("La ficha cambió durante la revisión. Vuelve a intentarlo.");
+  return { output, updated: true, accepted };
 }
 
 async function designAndReview(slugs: string[]) {
-  const pending = await db.prospect.findMany({ where: { slug: { in: slugs }, stage: { not: "ready" } } });
-  if (pending.length) {
-    const inProgress = { slug: { in: pending.map(({ slug }) => slug) }, stage: { not: "ready" } };
-    await db.prospect.updateMany({ where: inProgress, data: { stage: "lara", verdict: null } });
-    await runAgent("lara", JSON.stringify(pending.map(({ name, sector, services }) => ({ name, sector, services }))), "Preparé las propuestas con servicios del rubro, ubicación y contacto de cada ficha.");
-    await db.prospect.updateMany({ where: inProgress, data: { stage: "kratos", verdict: "Revisión en curso." } });
-
-    const audited = pending.map((entry) => ({ entry, verdict: audit(entry) }));
-    const review = await runAgent(
-      "kratos", "Revisa el contenido visible. Si detectas texto genérico, empieza con «Inaceptable. Corrige esto:». " +
-        JSON.stringify(audited.map(({ entry, verdict }) => ({ name: entry.name, services: entry.services, verdict }))),
-      audited.map(({ entry, verdict }) => entry.name + " · " + verdict).join("\n"),
-    );
-    const veto = process.env.OPENAI_API_KEY?.trim() && review.startsWith("Inaceptable. Corrige esto:") ? review : null;
-    await db.$transaction(audited.map(({ entry, verdict }) => db.prospect.updateMany({
-      where: { slug: entry.slug, stage: "kratos" },
-      data: { verdict: verdict === seal ? veto ?? seal : verdict, stage: verdict === seal && !veto ? "ready" : "kratos" },
-    })));
+  const pending = await db.prospect.findMany({ where: { slug: { in: slugs } } });
+  for (const entry of pending) {
+    if (entry.stage === "ready" && entry.demoCopy) continue;
+    await generateDemo(entry, false);
   }
-  return db.prospect.count({ where: { slug: { in: slugs }, stage: "ready", verdict: seal } });
+  const ready = await db.prospect.count({ where: { slug: { in: slugs }, stage: "ready", verdict: seal } });
+  return { ready };
 }
 
-export async function designProspect(slug: string) {
-  const prospect = await db.prospect.findUnique({ where: { slug }, select: { slug: true } });
+export async function designProspect(slug: string, regenerate = false) {
+  const prospect = await db.prospect.findUnique({ where: { slug } });
   if (!prospect) return null;
-  await designAndReview([slug]);
-  const result = await db.prospect.findUniqueOrThrow({ where: { slug }, select: { verdict: true } });
-  return result.verdict ?? "Propuesta preparada.";
+  if (!regenerate && prospect.stage === "ready" && prospect.demoCopy) {
+    return { output: prospect.verdict ?? seal, updated: false, accepted: prospect.verdict === seal };
+  }
+  return generateDemo(prospect, regenerate);
 }
+
 
 export async function launch(input: string) {
   const search = parseOrder(input);
@@ -144,7 +149,7 @@ export async function launch(input: string) {
   await runAgent("shepard", input, "Orden registrada para " + search.sector + " en " + search.zone + ".");
   const { prospects, report } = await prospectSearch(search);
   if (!prospects.length) return report;
-  const ready = await designAndReview(prospects.map(({ slug }) => slug));
+  const { ready } = await designAndReview(prospects.map(({ slug }) => slug));
   return ready + " de " + prospects.length + " prospectos pasaron a aprobación.";
 }
 
