@@ -1,0 +1,155 @@
+html:has(.venue) { scroll-behavior: smooth; }
+.venue {
+  --paper: #f2f1eb; --ink: #151b18; --tone: #365348; --button-ink: #fff;
+  --line: color-mix(in srgb, var(--ink) 17%, transparent);
+  --quiet: color-mix(in srgb, var(--ink) 74%, var(--paper));
+  --card: color-mix(in srgb, var(--paper) 84%, #fff);
+  min-height: 100dvh; background: var(--paper); color: var(--ink); color-scheme: light;
+  font-variant-numeric: tabular-nums;
+}
+.venue-food { --paper: #f7f5f0; --ink: #141414; --tone: #943f2a; }
+.layout-bento { --paper: #f8fafc; --ink: #0f172a; --tone: #086552; }
+.layout-estudio { --paper: #f2f1eb; --ink: #171915; --tone: #425537; }
+.layout-nocturno { --paper: #0c0c0e; --card: #16161a; --ink: #f3eee6; --tone: #e4b88b; --button-ink: #1e140e; color-scheme: dark; }
+.venue-shell { width: min(100%, 1370px); margin-inline: auto; padding-inline: clamp(18px, 5vw, 78px); }
+.venue [id] { scroll-margin-top: 105px; }
+.venue :focus-visible { outline: 2px solid var(--tone); outline-offset: 4px; }
+.venue-layout-picker {
+  position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 5;
+  display: flex; align-items: center; gap: 5px; max-width: calc(100% - 28px);
+  border: 1px solid var(--line); border-radius: 7px; padding: 5px 7px; font-size: 12px;
+  color: var(--ink); background: var(--paper); opacity: .52; transition: opacity 250ms var(--ease);
+}
+.venue-layout-picker:hover, .venue-layout-picker:focus-within { opacity: 1; }
+.venue-layout-picker select { cursor: pointer; max-width: 150px; min-height: 26px; }
+.venue-layout-picker svg { width: 14px; height: 14px; }
+.venue-nav {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  position: relative; z-index: 2; min-height: 68px; border-bottom: 1px solid var(--line);
+  padding-right: 174px;
+}
+.venue-wordmark { font-weight: 740; font-size: clamp(16px, 2.2vw, 24px); letter-spacing: -.045em; line-height: 1.12; }
+.venue-nav nav, .venue-actions, .venue-score, .venue-text-link, .venue-button { display: flex; align-items: center; gap: 10px; }
+.venue-nav nav { gap: clamp(10px, 2vw, 22px); }
+.venue-nav nav a { color: var(--quiet); font-size: 13px; }
+.venue-nav nav a:hover, .venue-text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.venue-button { display: inline-flex; width: fit-content; justify-content: center; padding: 10px 14px; min-height: 43px; border-radius: 7px; background: var(--tone); color: var(--button-ink); font-size: 13px; font-weight: 690; }
+.venue-button:hover { background: color-mix(in srgb, var(--tone) 87%, var(--ink)); }
+.venue-button svg, .venue-text-link svg, .venue-score svg { width: 16px; height: 16px; }
+.venue-text-link { display: inline-flex; font-size: 13px; font-weight: 680; color: var(--tone); }
+.venue-eyebrow { color: var(--tone); text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 730; }
+.venue h1 { font-size: clamp(43px, 6.5vw, 98px); line-height: .98; font-weight: 690; letter-spacing: -.076em; margin-block: 12px 20px; text-wrap: balance; overflow-wrap: anywhere; }
+.venue h2 { font-size: clamp(30px, 4.3vw, 61px); line-height: 1.04; letter-spacing: -.06em; font-weight: 670; }
+.venue h3 { font-size: clamp(16px, 2vw, 23px); font-weight: 680; letter-spacing: -.03em; }
+.venue-intro { max-width: 53ch; font-size: clamp(15px, 1.7vw, 19px); color: var(--quiet); }
+.venue-photo { position: relative; overflow: hidden; min-width: 0; margin: 0; background: color-mix(in srgb, var(--tone) 24%, var(--paper)); }
+.venue-photo img { object-fit: cover; }
+.venue-score { width: fit-content; flex-wrap: wrap; gap: 7px; font-size: 13px; color: var(--quiet); }
+.venue-score svg { color: var(--tone); }
+.venue-score strong { font-size: 17px; color: var(--ink); }
+.venue-services, .venue-contact, .venue-reviews { padding-block: clamp(32px, 6vw, 82px); border-top: 1px solid var(--line); }
+.venue-service-list { margin-top: 22px; }
+.venue-service p, .venue-reviews p { color: var(--quiet); margin-top: 6px; max-width: 56ch; }
+.venue-reviews { display: grid; grid-template-columns: minmax(170px, .65fr) 1.35fr; align-items: center; gap: 24px; }
+.venue-reviews .venue-text-link { margin-top: 12px; }
+.venue-rating { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 7px; color: var(--tone); width: max-content; max-width: 100%; }
+.venue-rating strong { font-size: clamp(48px, 8vw, 104px); letter-spacing: -.09em; line-height: .9; }
+.venue-rating span { grid-column: 1 / -1; font-size: 12px; margin-top: 5px; color: var(--quiet); }
+.venue-contact-grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 18px; margin-top: 20px; }
+.venue-visit, .venue-booking { border: 1px solid var(--line); background: var(--card); padding: clamp(15px, 3vw, 32px); border-radius: 10px; }
+.venue-visit > div { display: flex; gap: 10px; align-items: start; margin-bottom: 16px; }
+.venue-visit > div:last-child { margin-bottom: 0; }
+.venue-visit svg, .venue-service svg { color: var(--tone); }
+.venue-visit address { font-style: normal; }
+.venue-visit ul { margin-top: 4px; font-size: 13px; color: var(--quiet); }
+.venue-form { display: grid; gap: 12px; margin-top: 14px; }
+.venue-form label { display: grid; gap: 5px; min-width: 0; font-size: 12px; font-weight: 660; }
+.venue-form input, .venue-form textarea { color: var(--ink); background: var(--paper); border-color: var(--line); min-height: 44px; font-size: 14px; }
+.venue-form-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.venue-form-row > label { flex: 1 1 115px; }
+.venue-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 24px max(24px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.venue-footer span { font-size: 12px; color: var(--quiet); }
+
+/* Editorial de portada completa, followed by a menu-like index. */
+.layout-editorial { --tone: #9b482e; }
+.layout-editorial h1, .layout-editorial h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
+.layout-editorial .venue-nav { position: absolute; top: 55px; left: 50%; transform: translateX(-50%); width: min(calc(100% - 36px), 1214px); padding: 9px 11px 9px 19px; min-height: 58px; border: 1px solid #ffffff44; border-radius: 12px; background: #17120f90; backdrop-filter: blur(12px); color: #fff6e9; }
+.layout-editorial .venue-nav nav a { color: inherit; }
+.immersive-hero { display: grid; align-items: end; min-height: max(690px, 96svh); background: #211710; color: #fff7ec; position: relative; isolation: isolate; }
+.immersive-hero .venue-photo { position: absolute; inset: 0; z-index: -2; }
+.immersive-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, #1a100cf2 0%, #21130e99 43%, #1c151046 78%, #160e0c7a 100%); }
+.immersive-copy { width: min(100% - 40px, 1140px); margin-inline: auto; padding-block: 180px clamp(50px, 9vh, 104px); }
+.immersive-copy h1 { max-width: 14ch; font-size: clamp(52px, 8.4vw, 118px); line-height: .94; text-wrap: initial; }
+.immersive-copy .venue-intro, .immersive-copy .venue-text-link, .immersive-copy .venue-score span, .immersive-copy .venue-score strong { color: #fff7ec; }
+.immersive-copy .venue-eyebrow, .immersive-copy .venue-score svg { color: #f3bf9f; }
+.immersive-copy .venue-score { margin-top: 14px; }
+.venue-actions { flex-wrap: wrap; margin-top: 22px; gap: 20px; }
+.layout-editorial .venue-services { display: grid; grid-template-columns: .75fr 1.25fr; gap: clamp(16px, 6vw, 90px); border-top: 0; }
+.layout-editorial .venue-service-list { margin-top: 0; }
+.layout-editorial .venue-service { padding-block: 15px; border-top: 1px solid var(--line); }
+
+/* Bento separates the lead, photo, rating and action into independent cells. */
+.bento-hero { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: minmax(90px, auto); gap: 12px; margin-block: 28px 42px; }
+.bento-intro, .bento-rating-cell, .bento-contact-cell, .layout-bento .venue-service { border: 1px solid var(--line); border-radius: 24px; padding: clamp(17px, 3vw, 40px); background: var(--card); min-width: 0; }
+.bento-intro { grid-column: span 3; grid-row: span 2; background: #eaf4f0; }
+.bento-intro h1 { font-size: clamp(44px, 6vw, 86px); }
+.bento-intro .venue-button, .night-copy .venue-button { margin-top: 22px; }
+.bento-hero .venue-photo { grid-column: span 3; grid-row: span 2; min-height: 320px; border-radius: 24px; }
+.bento-rating-cell, .bento-contact-cell { grid-column: span 3; display: flex; align-items: center; gap: 10px; }
+.bento-rating-cell strong { font-size: clamp(28px, 4vw, 49px); letter-spacing: -.08em; }
+.bento-contact-cell { color: var(--tone); font-weight: 690; }
+.bento-contact-cell svg:last-child { margin-left: auto; }
+.layout-bento .venue-service-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.layout-bento .venue-service:first-child { grid-column: span 2; background: #eaf4f0; }
+.layout-bento .venue-service svg { margin-bottom: 12px; }
+
+/* Architectural coordinates and contact facts stay on a visible rule grid. */
+.studio-header { display: grid; grid-template-columns: 1fr minmax(140px, .28fr); gap: 0; border-bottom: 1px solid var(--line); }
+.studio-header .venue-headline, .studio-index { padding-block: clamp(25px, 5vw, 67px); }
+.studio-header h1 { font-size: clamp(49px, 8vw, 113px); }
+.studio-index { border-left: 1px solid var(--line); padding-left: 17px; align-content: end; font-family: ui-monospace, monospace; font-size: 12px; text-transform: uppercase; }
+.studio-index .venue-button { margin-top: 14px; border-radius: 0; text-transform: none; }
+.studio-bleed .venue-photo { min-height: clamp(270px, 52vw, 680px); }
+.studio-grid { display: grid; grid-template-columns: .8fr 1.2fr; border-inline: 1px solid var(--line); }
+.studio-facts, .layout-estudio .venue-services { padding: clamp(15px, 3vw, 40px); border: 0; }
+.studio-grid > :last-child { border-left: 1px solid var(--line); }
+.layout-estudio .venue-service { padding-block: 12px; border-top: 1px solid var(--line); }
+.layout-estudio .venue-visit, .layout-estudio .venue-booking { padding-inline: 0; border: 0; background: transparent; }
+
+/* Nocturnal layout puts the booking panel beside the service and review flow. */
+.layout-nocturno h1, .layout-nocturno h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
+.night-hero { display: grid; grid-template-columns: 1.25fr .75fr; gap: 12px; margin-block: 23px 35px; }
+.night-hero .venue-photo { min-height: 530px; border-radius: 16px; }
+.night-copy, .night-booking { padding: clamp(17px, 3vw, 39px); border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.night-copy { align-content: end; }
+.night-copy h1 { font-size: clamp(46px, 5.3vw, 79px); }
+.night-copy .venue-score { margin-top: 14px; }
+.night-flow { display: grid; grid-template-columns: minmax(250px, .85fr) minmax(0, 1.15fr); gap: clamp(15px, 4vw, 56px); align-items: start; margin-bottom: 38px; }
+.night-booking .venue-booking, .night-booking .venue-visit { padding-inline: 0; border: 0; }
+.night-booking .venue-booking h3 { font-size: 15px; color: var(--quiet); }
+.night-booking .venue-visit { padding-bottom: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.layout-nocturno .venue-services { padding-top: 0; border-top: 0; }
+.layout-nocturno .venue-service { padding: 13px 16px; margin-top: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+
+@media (max-width: 850px) {
+  .venue-nav { padding-right: 146px; }
+  .bento-hero { grid-template-columns: repeat(2, 1fr); }
+  .bento-intro, .bento-hero .venue-photo, .bento-rating-cell, .bento-contact-cell { grid-column: auto; grid-row: auto; }
+  .layout-bento .venue-service-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .night-hero .venue-photo { min-height: 420px; }
+}
+@media (max-width: 620px) {
+  .venue-nav { align-items: flex-start; flex-wrap: wrap; gap: 9px; padding: 50px 0 13px; }
+  .venue-nav nav { order: 3; width: 100%; flex-wrap: wrap; }
+  .layout-editorial .venue-nav { top: 47px; padding: 9px 11px; }
+  .venue-nav .venue-button { min-height: 34px; padding: 6px 8px; }
+  .venue-layout-picker { opacity: .86; }
+  .venue-services, .venue-reviews, .venue-contact-grid, .layout-editorial .venue-services, .night-hero, .night-flow, .studio-grid { grid-template-columns: minmax(0, 1fr); }
+  .immersive-hero { min-height: max(620px, 94svh); }
+  .bento-intro, .bento-hero .venue-photo { grid-column: 1 / -1; }
+  .bento-hero .venue-photo, .night-hero .venue-photo { min-height: min(78vw, 360px); }
+  .studio-header { grid-template-columns: minmax(0, 1fr); }
+  .studio-index { border-left: 0; border-top: 1px solid var(--line); padding: 15px 0; }
+  .studio-grid > :last-child { border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (prefers-reduced-motion: reduce) { html:has(.venue) { scroll-behavior: auto; } }

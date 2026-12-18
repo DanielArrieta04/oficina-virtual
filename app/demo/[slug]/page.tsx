@@ -1,42 +1,115 @@
-import { ArrowDownRight, ArrowUpRight, MapPin, Star } from "lucide-react";
+import Image from "next/image";
+import { ArrowDown, ArrowUpRight, CalendarDays, Clock, Compass, DraftingCompass, Layers, MapPin, MessageCircle, Phone, Star, Stethoscope, Utensils } from "lucide-react";
 import { notFound } from "next/navigation";
-import { normalize } from "@/lib/catalog";
 import { mapsLink, whatsappUrl } from "@/lib/contact";
 import { db } from "@/lib/db";
+import { demoTheme, demoThemes, editorialCopy, genericDemoCopy, isDemoCopy } from "@/lib/demo-copy";
+import { isDemoLayout, recommendLayout } from "@/lib/demo-layout";
+import { normalize } from "@/lib/catalog";
+import { LayoutPicker } from "./layout-picker";
+import { Reservation } from "./reservation";
+import "./venue.css";
 
 export const dynamic = "force-dynamic";
 
-export default async function Demo({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function Demo({ params, searchParams }: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ estilo?: string | string[] }>;
+}) {
+  const [{ slug }, { estilo }] = await Promise.all([params, searchParams]);
   const entry = await db.prospect.findUnique({ where: { slug } });
-  if (!entry) notFound();
-  const example = entry.source === "sample";
-  const sector = normalize(entry.sector);
-  const palette = /gastro|restaura|cafeter/.test(sector) ? "food" : /construc|arquitect/.test(sector) ? "architecture" : "practice";
-  const services = Array.isArray(entry.services) ? entry.services.filter((service): service is string => typeof service === "string") : [];
-  if (!example && entry.stage === "arthur") notFound();
-  const whatsapp = example ? null : whatsappUrl(entry.phone, entry.website, entry.name);
-  const map = mapsLink(entry.mapsUrl);
+  if (!entry || (entry.source !== "sample" && entry.stage === "arthur")) notFound();
 
-  return <main className={"demo " + palette}>
-    <div className="demo-wrap">
-      <header className="demo-header"><strong>{entry.name}</strong><a href="#ubicacion"><MapPin /> {entry.zone}, Bogotá</a></header>
-      <section className="demo-hero">
-        <div className="demo-copy">
-          <p className="kicker">{example ? "Propuesta ficticia" : "Propuesta de sitio"} · {entry.sector}</p>
-          <h1>{entry.name}</h1>
-          <p>{entry.sector} en {entry.zone}, Bogotá.</p>
-          {whatsapp ? <a className="demo-cta" href={whatsapp} target="_blank" rel="noreferrer">Consultar por WhatsApp <ArrowUpRight /></a> : <a className="demo-cta" href="#ubicacion">Ver ubicación <ArrowDownRight /></a>}
-        </div>
-        <div className="demo-detail"><span>{entry.zone}</span><MapPin /><p>{entry.address}</p></div>
-      </section>
-      <section className="demo-section"><div><p className="kicker">{example ? "Ejemplo editorial" : "Pendiente de confirmar con el negocio"}</p><h2>Servicios propuestos</h2></div><ul>{services.map((service) => <li key={service}>{service}<ArrowUpRight /></li>)}</ul></section>
-      <section id="ubicacion" className="demo-section"><div><h2>Ubicación</h2><p>{entry.address} · Bogotá</p></div><div>
-        {entry.rating !== null && <p className="demo-rating"><Star /> {entry.rating.toFixed(1)} · {entry.reviews ?? 0} {example ? "reseñas simuladas" : "reseñas en Google Maps"}</p>}
-        {map && <a href={map} target="_blank" rel="noreferrer">Ver ficha en Google Maps <ArrowUpRight /></a>}
-        {!example && entry.phone && <p>Teléfono publicado en Google Maps · {entry.phone}</p>}
-      </div></section>
-      <footer>{example ? "Datos de ejemplo para evaluar el diseño." : "Propuesta de diseño para revisión."}</footer>
+  const sample = entry.source === "sample";
+  const sector = demoTheme(entry.sector);
+  const theme = demoThemes[sector];
+  const copy = isDemoCopy(entry.demoCopy) && !genericDemoCopy(entry.demoCopy) ? entry.demoCopy : editorialCopy(entry);
+  const layout = isDemoLayout(estilo) ? estilo : copy.layout ?? recommendLayout(entry.sector, entry.name);
+  const dining = sector === "food";
+  const barber = /barber/.test(normalize(entry.sector + " " + entry.name));
+  const photo = barber ? { id: "photo-1572663459735-75425e957ab9", alt: "Interior de una barbería con sillones de cuero" }
+    : dining && layout === "nocturno" ? { id: "photo-1514933651103-005eec06c04b", alt: "Bar con iluminación nocturna" }
+    : { id: theme.photo, alt: theme.alt };
+  const whatsapp = sample ? null : whatsappUrl(entry.phone, entry.website, entry.name);
+  const map = mapsLink(entry.mapsUrl);
+  const directions = map ? "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(entry.address) + "&destination_place_id=" + encodeURIComponent(entry.slug) : null;
+  const hours = Array.isArray(entry.hours) ? entry.hours.filter((hour): hour is string => typeof hour === "string") : [];
+  const phone = sample ? "" : entry.phone.replace(/[^+\d]/g, "");
+  const score = !sample ? entry.rating?.toFixed(1) : null;
+  const reviewLabel = entry.reviews == null ? "Google Maps" : entry.reviews + " reseñas en Google Maps";
+  const sectorIcon = { food: Utensils, health: Stethoscope, architecture: DraftingCompass, studio: Layers }[sector];
+  const icons = [sectorIcon, CalendarDays, Compass, Layers];
+  const area = normalize(entry.zone) === "bogota" ? "Bogotá" : entry.zone + ", Bogotá";
+
+  const navigation = <header className="venue-nav">
+    <a className="venue-wordmark" href="#inicio">{entry.name}</a>
+    <nav aria-label="Secciones">
+      <a href="#servicios">{dining ? "Carta y reservas" : "Servicios"}</a>
+      {score && <a href="#resenas">Reseñas</a>}
+      <a href="#ubicacion">Ubicación</a>
+    </nav>
+    {whatsapp && <a className="venue-button" href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a>}
+  </header>;
+  const image = <figure className="venue-photo">
+    <Image src={"https://images.unsplash.com/" + photo.id + "?auto=format&fit=crop&w=1920&q=85"} alt={photo.alt}
+      fill preload unoptimized sizes={layout === "editorial" || layout === "estudio" ? "100vw" : "(max-width: 800px) 100vw, 55vw"} />
+  </figure>;
+  const action = <a className="venue-button" href="#ubicacion">{whatsapp ? theme.action : "Ver ubicación"} <ArrowUpRight /></a>;
+  const title = <div className="venue-headline">
+    <p className="venue-eyebrow">{area}</p><h1>{copy.headline}</h1><p className="venue-intro">{copy.introduction}</p>
+  </div>;
+  const rating = score && <a className="venue-score" href="#resenas"><Star /><strong>{score}</strong><span>{reviewLabel}</span></a>;
+  const services = <section className="venue-services" id="servicios">
+    <h2>{dining ? "Carta y reservas" : theme.label}</h2>
+    <div className="venue-service-list">{copy.services.map((service, index) => {
+      const Icon = icons[index];
+      return <article key={index} className="venue-service">
+        {layout === "bento" && <Icon aria-hidden="true" />}<h3>{service.title}</h3><p>{service.description}</p>
+      </article>;
+    })}</div>
+  </section>;
+  const reviews = score && <section id="resenas" className="venue-reviews">
+    <div className="venue-rating"><Star /><strong>{score}</strong><span>{reviewLabel}</span></div>
+    <div><h2>Reseñas</h2><p>{copy.trust}</p>
+      {map && <a className="venue-text-link" href={map} target="_blank" rel="noreferrer">Ver en Google Maps <ArrowUpRight /></a>}
     </div>
+  </section>;
+  const visit = <div className="venue-visit">
+    <div><MapPin /><div><h3>Dirección</h3><address>{entry.address}</address>
+      {directions && <a className="venue-text-link" href={directions} target="_blank" rel="noreferrer">Cómo llegar <ArrowUpRight /></a>}
+    </div></div>
+    {hours.length > 0 && <div><Clock /><div><h3>Horarios</h3><ul>{hours.map((hour) => <li key={hour}>{hour}</li>)}</ul></div></div>}
+    {phone && <div><Phone /><div><h3>Teléfono</h3><a href={"tel:" + phone}>{entry.phone}</a></div></div>}
+  </div>;
+  const form = whatsapp && <div className="venue-booking"><h3>{theme.formTitle}</h3><Reservation whatsapp={whatsapp} name={entry.name} dining={dining} /></div>;
+  const contact = <section className="venue-contact" id="ubicacion"><h2>Ubicación y contacto</h2><div className="venue-contact-grid">{visit}{form}</div></section>;
+
+  return <main id="inicio" className={"venue venue-" + sector + " layout-" + layout} data-layout={layout}>
+    <LayoutPicker selected={layout} />
+    {layout === "editorial" && <>
+      {navigation}
+      <section className="immersive-hero">{image}<div className="immersive-copy">{title}{rating}<div className="venue-actions">{action}<a href="#servicios" className="venue-text-link">Explorar <ArrowDown /></a></div></div></section>
+      <div className="venue-shell">{services}{reviews}{contact}</div>
+    </>}
+    {layout === "bento" && <div className="venue-shell">
+      {navigation}
+      <section className="bento-hero">
+        <div className="bento-intro">{title}{action}</div>{image}
+        {rating && <div className="bento-rating-cell">{rating}</div>}
+        {whatsapp && <a className="bento-contact-cell" href={whatsapp} target="_blank" rel="noreferrer"><CalendarDays /> Agendar por WhatsApp <ArrowUpRight /></a>}
+      </section>
+      {services}{contact}{reviews}
+    </div>}
+    {layout === "estudio" && <>
+      <div className="venue-shell">{navigation}<section className="studio-header">{title}<div className="studio-index"><p>{entry.sector}</p><p>{area}</p>{action}</div></section></div>
+      <div className="studio-bleed">{image}</div>
+      <div className="venue-shell"><div className="studio-grid"><section id="ubicacion" className="studio-facts"><h2>Ficha de contacto</h2>{visit}{form}</section>{services}</div>{reviews}</div>
+    </>}
+    {layout === "nocturno" && <div className="venue-shell">
+      {navigation}
+      <section className="night-hero">{image}<div className="night-copy">{title}{rating}{action}</div></section>
+      <div className="night-flow"><section id="ubicacion" className="night-booking"><h2>{whatsapp ? (dining ? "Reservar" : "Agendar") : "Visítanos"}</h2>{form}{visit}</section><div>{services}{reviews}</div></div>
+    </div>}
+    <footer className="venue-footer venue-shell"><a className="venue-wordmark" href="#inicio">{entry.name}</a><span>{area}</span></footer>
   </main>;
 }

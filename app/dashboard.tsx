@@ -9,6 +9,7 @@ import type { snapshot } from "@/lib/agents";
 
 type Snapshot = Awaited<ReturnType<typeof snapshot>>;
 type Entry = Snapshot["prospects"][number];
+type DemoResult = { output: string; updated: boolean; accepted: boolean };
 type Message = { id: string; input: string; output: string };
 
 const icons = { shepard: Command, arthur: Crosshair, lara: PencilRuler, kratos: ShieldCheck };
@@ -44,6 +45,8 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState<string | null>(null);
+  const [batch, setBatch] = useState<{ current: number; total: number } | null>(null);
+  const [batchIssues, setBatchIssues] = useState<string[]>([]);
   const [agent, setAgent] = useState<Agent | null>(null);
 
   useEffect(() => {
@@ -63,7 +66,7 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
 
   async function launch(event: FormEvent) {
     event.preventDefault();
-    if (!order.trim() || running) return;
+    if (!order.trim() || running || pending || batch) return;
     const searchOnly = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "search";
     setRunning(true);
     setNotice("");
@@ -93,12 +96,48 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
     setPending(entry.slug);
     setNotice("");
     try {
-      const result = await request<{ output: string }>("/api/agents/run", { agent: "lara", slug: entry.slug });
+      const result = await request<DemoResult>("/api/agents/run", { agent: "lara", slug: entry.slug, regenerate: entry.stage !== "arthur" });
       setData(await request<Snapshot>("/api/agents/run"));
-      setStage(result.output.startsWith("Está listo.") ? "ready" : "kratos");
+      if (result.updated) setStage(result.accepted ? "ready" : "kratos");
       setNotice(result.output);
     } catch (error) { setNotice((error as Error).message); }
     finally { setPending(null); }
+  }
+
+  const demos = data.prospects.filter((entry) => entry.source === "sample" || entry.stage !== "arthur");
+  const busy = running || pending !== null || batch !== null;
+
+  async function regenerateAll() {
+    if (busy || !demos.length) return;
+    setBatch({ current: 0, total: demos.length });
+    setBatchIssues([]);
+    setNotice("");
+    let updated = 0;
+    let accepted = 0;
+    const issues: string[] = [];
+    try {
+      for (const [index, entry] of demos.entries()) {
+        try {
+          const result = await request<DemoResult>("/api/agents/run", { agent: "lara", slug: entry.slug, regenerate: true });
+          if (result.updated) updated++;
+          if (result.accepted) accepted++;
+          else issues.push(entry.name + " · " + result.output);
+          if (/Gemini HTTP (401|403|429)/.test(result.output)) break;
+        } catch (error) {
+          const message = (error as Error).message;
+          issues.push(entry.name + " · " + message);
+          if (/GEMINI_API_KEY|Gemini HTTP (401|403|429)/.test(message)) break;
+        }
+        setBatch({ current: index + 1, total: demos.length });
+      }
+      setData(await request<Snapshot>("/api/agents/run"));
+    } catch (error) {
+      issues.push((error as Error).message);
+    } finally {
+      setBatchIssues(issues);
+      setNotice(updated + " de " + demos.length + " demos actualizadas · " + accepted + " con sello de Kratos.");
+      setBatch(null);
+    }
   }
 
   async function copyPitch(entry: Entry) {
@@ -146,13 +185,15 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
         <div className="mission-label"><div className="mission-icon"><ArrowDownRight /></div><div><h2 id="mission">Lanzador de misión</h2><span>Shepard coordina el flujo completo</span></div></div>
         <form onSubmit={launch} className="mission-form">
           <input aria-label="Orden para Shepard" required maxLength={250} placeholder="Buscar clínicas estéticas en Usaquén sin web" value={order} onChange={(event) => setOrder(event.target.value)} />
-          <button className="icon-button search-button" type="submit" value="search" disabled={running}><Radar /> Buscar</button>
-          <button className="primary" type="submit" value="mission" disabled={running}>{running ? "Ejecutando…" : "Lanzar misión"} <ArrowRight /></button>
+          <button className="icon-button search-button" type="submit" value="search" disabled={busy}><Radar /> Buscar</button>
+          <button className="primary" type="submit" value="mission" disabled={busy}>{running ? "Ejecutando…" : "Lanzar misión"} <ArrowRight /></button>
         </form>
       </section>
 
       <section aria-labelledby="pipeline" className="section pipeline">
-        <div className="section-title"><h2 id="pipeline">Pipeline de Bogotá</h2><span>{data.prospects.length} prospectos</span></div>
+        <div className="section-title"><h2 id="pipeline">Pipeline de Bogotá</h2><div className="pipeline-actions"><span>{data.prospects.length} prospectos</span><button className="regenerate-button" disabled={busy || !demos.length} onClick={regenerateAll}>{batch ? "Regenerando " + batch.current + " de " + batch.total + "…" : "Regenerar todas las demos"}</button></div></div>
+        {batch && <progress className="demo-progress" aria-label="Demos procesadas" max={batch.total} value={batch.current} />}
+        {batchIssues.length > 0 && <details className="demo-batch-results"><summary>Revisar {batchIssues.length} incidencias del lote</summary><ul>{batchIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></details>}
         {data.fieldLog && <p className="field-log">{data.fieldLog}</p>}
         <div className="mobile-stages" aria-label="Etapas del pipeline">{columns.map((column) =>
           <button key={column.id} type="button" aria-pressed={stage === column.id} onClick={() => setStage(column.id)}>{column.title}</button>)}</div>
@@ -170,8 +211,8 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
                 {(entry.stage !== "arthur" || entry.source === "sample") && <a href={"/demo/" + encodeURIComponent(entry.slug)}>Ver demo <ArrowUpRight /></a>}
                 {id === "ready" && <button onClick={() => copyPitch(entry)} aria-label={"Copiar mensaje de WhatsApp para " + entry.name}><Copy /> Copiar mensaje de WhatsApp</button>}
               </div>
-              {id !== "ready" && <button className="primary approve" disabled={pending !== null} onClick={() => design(entry)}>{pending === entry.slug ? "En proceso…" : id === "arthur" ? "Enviar a Lara" : "Revisar demo"} <ChevronRight /></button>}
-              {id === "ready" && (entry.approvedAt ? <div className="approved"><Check /> Aprobado</div> : <button className="primary approve" disabled={pending === entry.slug} onClick={() => approve(entry)}>Dar el Va <ChevronRight /></button>)}
+              <button className={id === "ready" ? "regenerate-button" : "primary approve"} disabled={busy} onClick={() => design(entry)}>{pending === entry.slug ? "En proceso…" : id === "arthur" ? "Enviar a Lara" : id === "ready" ? "Regenerar demo" : "Revisar demo"} <ChevronRight /></button>
+              {id === "ready" && (entry.approvedAt ? <div className="approved"><Check /> Aprobado</div> : <button className="primary approve" disabled={busy} onClick={() => approve(entry)}>Dar el Va <ChevronRight /></button>)}
             </article>) : <div className="empty">{empty}</div>}
           </section>;
         })}</div>
