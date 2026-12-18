@@ -37,12 +37,8 @@ export function whatsappUrl(phone: string, website: string | null, name: string,
   return number ? "https://wa.me/" + number + "?text=" + encodeURIComponent("Hola, equipo de " + name + ". Quisiera consultar sus servicios.") : null;
 }
 
-export function canEditContact(entry: { stage: string; source: string; mapsUrl: string | null; phone: string; website: string | null; name: string; whatsappOverride?: string | null; verdict?: string | null }) {
-  return entry.stage === "kratos" && entry.source === "google" && (
-    !mapsLink(entry.mapsUrl) || !whatsappUrl(entry.phone, entry.website, entry.name, entry.whatsappOverride)
-    || /confirma.*(?:enlaces|whatsapp)/i.test(entry.verdict ?? "")
-    || Boolean(entry.whatsappOverride && /repite la auditoría/i.test(entry.verdict ?? ""))
-  );
+export function canEditContact(entry: { stage: string; source: string }) {
+  return entry.stage === "kratos" && entry.source === "google";
 }
 
 

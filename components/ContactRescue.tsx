@@ -22,9 +22,9 @@ export function ContactRescue({ slug, name, existingWhatsapp, existingMaps, pend
   }
 
   return <details className="contact-rescue">
-    <summary><PencilLine /> Editar contacto<span className="sr-only"> de {name}</span></summary>
+    <summary><PencilLine /> Completar contacto<span className="sr-only"> de {name}</span></summary>
     <form onSubmit={submit}>
-      <label>WhatsApp<input name="whatsapp" type="text" inputMode="tel" autoComplete="off" maxLength={220}
+      <label>Teléfono o WhatsApp<input name="whatsapp" type="text" inputMode="tel" autoComplete="off" maxLength={220}
         placeholder={existingWhatsapp ? "+" + existingWhatsapp : "+57 300 000 0000"} /></label>
       <label>Enlace de Google Maps<input name="maps" type="url" autoComplete="off" maxLength={800}
         placeholder={existingMaps || "https://maps.app.goo.gl/…"} /></label>
