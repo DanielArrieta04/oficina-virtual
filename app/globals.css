@@ -43,7 +43,7 @@ svg { width: 18px; height: 18px; stroke-width: 1.75; flex: none; }
 .system-label { color: var(--muted); font-size: 12px; gap: 7px; }
 i { width: 6px; height: 6px; border-radius: 100%; background: currentColor; display: inline-block; flex: none; }
 .icon-button { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--strong-line); border-radius: 9px; background: var(--surface); }
-.icon-button:hover, .agent-card:hover, .prospect-actions a:hover, .prospect-actions button:hover { border-color: var(--accent); }
+.icon-button:hover, .prospect-actions a:hover, .prospect-actions button:hover { border-color: var(--accent); }
 .workspace { padding-bottom: 64px; }
 .intro { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding-block: clamp(42px, 6vw, 72px) 42px; }
 .kicker { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
@@ -56,16 +56,8 @@ i { width: 6px; height: 6px; border-radius: 100%; background: currentColor; disp
 .section-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
 .section-title h2 { font-size: 23px; font-weight: 720; letter-spacing: -.045em; }
 .section-title > span { font-size: 12px; color: var(--muted); }
-.squad-grid, .pipeline-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.agent-card { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left; padding: 16px; }
-.agent-top, .agent-bottom { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
-.agent-icon { display: grid; place-items: center; width: 34px; height: 34px; background: var(--canvas); border-radius: 7px; }
-.agent-open { color: var(--muted); width: 15px; height: 15px; }
-.agent-card strong { display: block; margin-top: 12px; font-size: 17px; letter-spacing: -.035em; }
-.agent-role, .agent-bottom { font-size: 12px; color: var(--muted); }
-.agent-bottom { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
-.agent-bottom > span:first-child { display: flex; align-items: center; gap: 5px; }
-.active-state, .approved { color: var(--accent-ink); }
+.pipeline-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.approved { color: var(--accent-ink); }
 .mission { margin: 22px 0 34px; display: flex; align-items: center; gap: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
 .mission-label { display: flex; gap: 10px; align-items: center; flex: none; }
 .mission-label h2 { font-size: 15px; font-weight: 720; }
@@ -113,7 +105,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .messages .user-message { background: var(--accent-wash); }
 .profile-editor { min-height: 52dvh; font-family: ui-monospace, monospace; }
 @media (max-width: 850px) {
-  .squad-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mission { align-items: stretch; flex-direction: column; gap: 12px; }
   .pipeline-grid { display: block; }
   .lane { display: none; }
@@ -127,8 +118,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   .mast-actions { gap: 7px; }
   .system-label { font-size: 10px; }
   .mission-form { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .agent-card { padding: 12px; }
-  .agent-bottom { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -145,3 +134,29 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .demo-progress { display: block; width: 100%; height: 7px; margin-bottom: 12px; accent-color: var(--accent); }
 .demo-batch-results { color: var(--muted); margin-bottom: 12px; font-size: 13px; overflow-wrap: anywhere; }
 .demo-batch-results ul { padding-left: 22px; list-style: disc; }
+
+.mission-guide { margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.mission-guide summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; padding: 10px 14px; list-style: none; font-size: 13px; }
+.mission-guide summary::-webkit-details-marker { display: none; }
+.mission-guide[open] summary svg { rotate: 180deg; }
+.mission-guide summary svg { width: 15px; height: 15px; color: var(--muted); transition: rotate 250ms var(--ease); }
+.mission-guide ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0 14px 13px; }
+.mission-guide li { display: flex; align-items: start; gap: 7px; border-top: 1px solid var(--line); padding-top: 9px; }
+.mission-guide li > span { flex: none; min-width: 19px; border: 1px solid var(--strong-line); border-radius: 4px; text-align: center; color: var(--muted); font-size: 11px; }
+.mission-guide li strong, .mission-guide li small { display: block; }
+.mission-guide li strong { font-size: 12px; line-height: 1.25; }
+.mission-guide li small { color: var(--muted); font-size: 11px; margin-top: 3px; }
+.mission { margin-top: 0; margin-bottom: 13px; }
+.mission-tracker { margin-block: 0 17px; border: 1px solid var(--line); border-radius: 9px; padding: 10px 13px; background: var(--surface); }
+.mission-tracker p { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 680; }
+.mission-tracker p > span { display: inline-block; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--accent); }
+.mission-tracker ol { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 7px 0 0; }
+.mission-tracker li { display: inline-flex; gap: 3px; align-items: center; font-size: 11px; padding: 2px 7px; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; }
+.mission-tracker li[aria-current="step"] { color: var(--accent-ink); background: var(--accent-wash); border-color: var(--accent); }
+.mission-tracker svg { width: 12px; height: 12px; }
+.mission-step-done svg { color: var(--accent-ink); }
+.office-scene-loading { display: grid; place-content: center; height: clamp(310px, 48vw, 530px); border-radius: 14px; background: #191e1c; color: #e0e9e4; }
+.pipeline { margin-top: 26px; }
+@media (max-width: 680px) {
+  .mission-guide ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

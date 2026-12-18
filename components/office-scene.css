@@ -1,0 +1,26 @@
+.office-scene { border: 1px solid var(--strong-line); border-radius: 14px; overflow: hidden; background: var(--surface); }
+.office-scene-stage { position: relative; height: clamp(310px, 48vw, 530px); background: #191e1c; isolation: isolate; }
+.office-scene-stage canvas { cursor: grab; touch-action: none; }
+.office-scene-stage canvas:active { cursor: grabbing; }
+.office-scene-caption { position: absolute; z-index: 2; left: 14px; top: 12px; display: flex; gap: 6px; align-items: center; padding: 5px 8px; border-radius: 6px; background: #191e1ce8; color: #e0e9e4; font-size: 11px; pointer-events: none; }
+.office-scene-caption svg { width: 13px; height: 13px; }
+.office-scene-fallback { height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px; color: #e0e9e4; text-align: center; padding: 16px; }
+.office-scene-fallback svg { width: 32px; height: 32px; color: #9bad9f; }
+.office-scene-label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; white-space: nowrap; color: #e6f4ec; background: #17201e; border: 1px solid #4e7968; border-radius: 6px; font-size: 11px; max-width: 184px; overflow: hidden; text-overflow: ellipsis; }
+.office-scene-label > span { width: 6px; height: 6px; flex: none; background: #10b981; border-radius: 50%; }
+.office-scene-directory { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.office-agent { display: flex; min-height: 58px; align-items: center; gap: 9px; padding: 7px 10px; min-width: 0; text-align: left; border-right: 1px solid var(--line); background: var(--surface); }
+.office-agent:last-child { border-right: 0; }
+.office-agent > span { min-width: 0; flex: 1; }
+.office-agent > svg:last-child { width: 13px; height: 13px; color: var(--muted); }
+.office-agent strong, .office-agent small { display: block; }
+.office-agent strong { font-size: 13px; }
+.office-agent small { font-size: 11px; color: var(--muted); line-height: 1.2; }
+.office-agent.working { color: var(--accent-ink); }
+.office-agent:hover, .office-agent:focus-visible { background: var(--accent-wash); }
+@media (max-width: 720px) {
+  .office-scene-stage { height: clamp(275px, 65vw, 400px); }
+  .office-scene-directory { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .office-agent:nth-child(even) { border-right: 0; }
+  .office-agent:nth-child(n + 3) { border-top: 1px solid var(--line); }
+}

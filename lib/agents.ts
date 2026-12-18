@@ -7,7 +7,7 @@ import { reviewDemo, writeDemo } from "./demo-agents";
 import { priority } from "./contact";
 import { placeHours, rank, searchPlaces } from "./places";
 import { parseOrder, type Search } from "./query";
-import { roster, seal, type Agent } from "./roster";
+import { seal, type Agent } from "./roster";
 
 const profilePath = (agent: Agent) => join(process.cwd(), "agents", agent + ".md");
 export const readProfile = (agent: Agent) => readFile(profilePath(agent), "utf8");
@@ -154,17 +154,35 @@ export async function launch(input: string) {
 }
 
 export async function snapshot() {
-  const [prospects, counts, active, fieldLog] = await Promise.all([
+  const [prospects, counts, active, completed, fieldLog] = await Promise.all([
     db.prospect.findMany({ orderBy: { updatedAt: "desc" } }),
     db.activity.groupBy({ by: ["agent"], where: { status: { in: ["done", "chat", "prospected"] } }, _count: { _all: true } }),
-    db.activity.findMany({ where: { status: { in: ["running", "chat-running"] }, createdAt: { gte: new Date(Date.now() - 90_000) } }, distinct: ["agent"], select: { agent: true } }),
+    db.activity.findMany({
+      where: { status: { in: ["running", "chat-running"] }, createdAt: { gte: new Date(Date.now() - 90_000) } },
+      orderBy: { createdAt: "desc" }, distinct: ["agent"],
+      select: { agent: true, status: true, input: true, createdAt: true },
+    }),
+    db.activity.groupBy({ by: ["agent"], where: { status: { in: ["done", "prospected"] } }, _max: { createdAt: true } }),
     db.activity.findFirst({ where: { agent: "arthur", status: "prospected" }, orderBy: { createdAt: "desc" }, select: { output: true } }),
   ]);
+  const activityFor = (agent: Agent) => {
+    const work = active.find((entry) => entry.agent === agent);
+    return {
+      count: counts.find((entry) => entry.agent === agent)?._count._all ?? 0,
+      busy: Boolean(work),
+      task: work?.status === "chat-running" ? "Chat aislado" : work ? work.input.slice(0, 90) : null,
+      since: work?.status === "running" ? work.createdAt.getTime() : null,
+      completed: completed.find((entry) => entry.agent === agent)?._max.createdAt?.getTime() ?? null,
+    };
+  };
   return {
     fieldLog: fieldLog?.output ?? null,
     prospects: prospects.sort((a, b) => rank(a.website) - rank(b.website)).map((entry) => ({ ...entry, priority: priority(entry.website), approvedAt: entry.approvedAt?.toISOString() ?? null, updatedAt: entry.updatedAt.toISOString() })),
-    agents: Object.fromEntries(Object.keys(roster).map((agent) => [
-      agent, { count: counts.find((entry) => entry.agent === agent)?._count._all ?? 0, busy: active.some((entry) => entry.agent === agent) },
-    ])),
+    agents: {
+      shepard: activityFor("shepard"),
+      arthur: activityFor("arthur"),
+      lara: activityFor("lara"),
+      kratos: activityFor("kratos"),
+    },
   };
 }

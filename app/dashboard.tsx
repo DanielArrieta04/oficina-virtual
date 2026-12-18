@@ -1,7 +1,9 @@
 "use client";
 
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, ClipboardCheck, Command, Compass, Copy, Crosshair, MapPin, Moon, PencilRuler, Radar, ShieldCheck, Star, Sun, X } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, ClipboardCheck, Command, Compass, Copy, MapPin, Moon, PencilRuler, Radar, ShieldCheck, Star, Sun, X } from "lucide-react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import { MissionGuide, MissionTracker, type Workflow } from "@/components/MissionGuide";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { parseOrder } from "@/lib/query";
 import { roster, type Agent } from "@/lib/roster";
@@ -12,7 +14,10 @@ type Entry = Snapshot["prospects"][number];
 type DemoResult = { output: string; updated: boolean; accepted: boolean };
 type Message = { id: string; input: string; output: string };
 
-const icons = { shepard: Command, arthur: Crosshair, lara: PencilRuler, kratos: ShieldCheck };
+const OfficeScene3D = dynamic(() => import("@/components/OfficeScene3D"), {
+  ssr: false,
+  loading: () => <div className="office-scene-loading" role="status">Cargando la oficina 3D…</div>,
+});
 const columns = [
   { id: "arthur", title: "Bitácora de Arthur", icon: Radar, empty: "Los prospectos nuevos aparecerán aquí." },
   { id: "lara", title: "Mesa de Lara", icon: PencilRuler, empty: "Aquí toman forma las propuestas." },
@@ -42,6 +47,7 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
   const [dark, setDark] = useState(false);
   const [order, setOrder] = useState("");
   const [stage, setStage] = useState("arthur");
+  const [workflow, setWorkflow] = useState<Workflow | null>(null);
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState<string | null>(null);
@@ -58,16 +64,19 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
 
   useEffect(() => {
     let stopped = false;
-    const interval = setInterval(() => {
+    const refresh = () => {
       request<Snapshot>("/api/agents/run").then((next) => { if (!stopped) setData(next); }).catch(() => {});
-    }, running || agent ? 900 : 5000);
+    };
+    if (workflow || agent) refresh();
+    const interval = setInterval(refresh, workflow || agent ? 650 : 5000);
     return () => { stopped = true; clearInterval(interval); };
-  }, [running, agent]);
+  }, [workflow, agent]);
 
   async function launch(event: FormEvent) {
     event.preventDefault();
     if (!order.trim() || running || pending || batch) return;
     const searchOnly = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "search";
+    setWorkflow({ kind: searchOnly ? "search" : "mission", since: Date.now(), zone: parseOrder(order).zone });
     setRunning(true);
     setNotice("");
     try {
@@ -79,20 +88,22 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
       setStage(searchOnly ? "arthur" : "ready");
       setOrder("");
     } catch (error) { setNotice((error as Error).message); }
-    finally { setRunning(false); }
+    finally { setRunning(false); setWorkflow(null); }
   }
 
   async function approve(entry: Entry) {
+    setWorkflow({ kind: "approval", since: Date.now() });
     setPending(entry.slug);
     try {
       await request("/api/prospects/approve", { slug: entry.slug });
       setData(await request<Snapshot>("/api/agents/run"));
       setNotice(entry.name + " quedó aprobado.");
     } catch (error) { setNotice((error as Error).message); }
-    finally { setPending(null); }
+    finally { setPending(null); setWorkflow(null); }
   }
 
   async function design(entry: Entry) {
+    setWorkflow({ kind: "demo", since: Date.now() });
     setPending(entry.slug);
     setNotice("");
     try {
@@ -101,7 +112,7 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
       if (result.updated) setStage(result.accepted ? "ready" : "kratos");
       setNotice(result.output);
     } catch (error) { setNotice((error as Error).message); }
-    finally { setPending(null); }
+    finally { setPending(null); setWorkflow(null); }
   }
 
   const demos = data.prospects.filter((entry) => entry.source === "sample" || entry.stage !== "arthur");
@@ -109,6 +120,7 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
 
   async function regenerateAll() {
     if (busy || !demos.length) return;
+    setWorkflow({ kind: "batch", since: Date.now() });
     setBatch({ current: 0, total: demos.length });
     setBatchIssues([]);
     setNotice("");
@@ -137,6 +149,7 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
       setBatchIssues(issues);
       setNotice(updated + " de " + demos.length + " demos actualizadas · " + accepted + " con sello de Kratos.");
       setBatch(null);
+      setWorkflow(null);
     }
   }
 
@@ -162,36 +175,30 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
     </div></header>
 
     <main className="workspace">
+      <MissionGuide />
       <section className="intro">
         <div><div className="kicker"><Compass /> Operaciones en Bogotá</div><h1>Centro de mando<span>.</span></h1><p>De la búsqueda local a una demo lista para aprobar.</p></div>
         <div className="intro-location"><MapPin /><span>Bogotá, Colombia<br /><small>Zona de operación</small></span></div>
       </section>
 
-      <section aria-labelledby="squad" className="section">
-        <div className="section-title"><h2 id="squad">Escuadrón</h2><span>{Object.values(data.agents).filter((item) => item.busy).length} de 4 en actividad</span></div>
-        <div className="squad-grid">{(Object.keys(roster) as Agent[]).map((id) => {
-          const profile = roster[id];
-          const Icon = icons[id];
-          const state = data.agents[id];
-          return <button className="agent-card" key={id} onClick={() => setAgent(id)} aria-label={"Abrir agente " + profile.name}>
-            <div className="agent-top"><span className="agent-icon"><Icon /></span><ArrowUpRight className="agent-open" /></div>
-            <strong>{profile.name}</strong><span className="agent-role">{profile.role}</span>
-            <div className="agent-bottom"><span className={state.busy ? "active-state" : ""}><i />{state.busy ? profile.active : "En espera"}</span><span>{state.count} {state.count === 1 ? "tarea" : "tareas"}</span></div>
-          </button>;
-        })}</div>
-      </section>
-
       <section aria-labelledby="mission" className="mission">
-        <div className="mission-label"><div className="mission-icon"><ArrowDownRight /></div><div><h2 id="mission">Lanzador de misión</h2><span>Shepard coordina el flujo completo</span></div></div>
+        <div className="mission-label"><div className="mission-icon"><ArrowDownRight /></div><div><h2 id="mission">Lanzador de misión</h2><span>Busca prospectos o encarga el flujo completo</span></div></div>
         <form onSubmit={launch} className="mission-form">
           <input aria-label="Orden para Shepard" required maxLength={250} placeholder="Buscar clínicas estéticas en Usaquén sin web" value={order} onChange={(event) => setOrder(event.target.value)} />
-          <button className="icon-button search-button" type="submit" value="search" disabled={busy}><Radar /> Buscar</button>
-          <button className="primary" type="submit" value="mission" disabled={busy}>{running ? "Ejecutando…" : "Lanzar misión"} <ArrowRight /></button>
+          <button className="icon-button search-button" type="submit" value="search" disabled={busy} title="Arthur busca negocios por sector y barrio y los guarda en su bitácora."><Radar /> Buscar</button>
+          <button className="primary" type="submit" value="mission" disabled={busy} title="Shepard coordina la búsqueda de Arthur, el diseño de Lara y la auditoría de Kratos. Tú apruebas el resultado.">{running ? "Ejecutando…" : "Lanzar misión"} <ArrowRight /></button>
         </form>
       </section>
 
+      {workflow && <MissionTracker workflow={workflow} agents={data.agents} simulated={simulated} />}
+
+      <section aria-labelledby="squad" className="section">
+        <div className="section-title"><h2 id="squad">Oficina virtual 3D</h2><span>{Object.values(data.agents).filter((item) => item.busy).length} de 4 en actividad</span></div>
+        <OfficeScene3D agents={data.agents} openAgent={setAgent} />
+      </section>
+
       <section aria-labelledby="pipeline" className="section pipeline">
-        <div className="section-title"><h2 id="pipeline">Pipeline de Bogotá</h2><div className="pipeline-actions"><span>{data.prospects.length} prospectos</span><button className="regenerate-button" disabled={busy || !demos.length} onClick={regenerateAll}>{batch ? "Regenerando " + batch.current + " de " + batch.total + "…" : "Regenerar todas las demos"}</button></div></div>
+        <div className="section-title"><h2 id="pipeline">Pipeline de Bogotá</h2><div className="pipeline-actions"><span>{data.prospects.length} prospectos</span><button className="regenerate-button" disabled={busy || !demos.length} title="Lara regenera las demos existentes con Gemini y Kratos vuelve a auditarlas." onClick={regenerateAll}>{batch ? "Regenerando " + batch.current + " de " + batch.total + "…" : "Regenerar todas las demos"}</button></div></div>
         {batch && <progress className="demo-progress" aria-label="Demos procesadas" max={batch.total} value={batch.current} />}
         {batchIssues.length > 0 && <details className="demo-batch-results"><summary>Revisar {batchIssues.length} incidencias del lote</summary><ul>{batchIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></details>}
         {data.fieldLog && <p className="field-log">{data.fieldLog}</p>}
@@ -209,10 +216,10 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
               {id === "arthur" && <div className="prospect-contact">{entry.phone || "Contacto simulado"} · {entry.website ? <a href={entry.website} target="_blank" rel="noreferrer">Ver sitio</a> : "Sin web en ficha"}</div>}
               <div className="prospect-actions">
                 {(entry.stage !== "arthur" || entry.source === "sample") && <a href={"/demo/" + encodeURIComponent(entry.slug)}>Ver demo <ArrowUpRight /></a>}
-                {id === "ready" && <button onClick={() => copyPitch(entry)} aria-label={"Copiar mensaje de WhatsApp para " + entry.name}><Copy /> Copiar mensaje de WhatsApp</button>}
+                {id === "ready" && <button title="Copia el texto y el enlace de la demo. Tú decides cuándo enviarlo por WhatsApp." onClick={() => copyPitch(entry)} aria-label={"Copiar mensaje de WhatsApp para " + entry.name}><Copy /> Copiar mensaje de WhatsApp</button>}
               </div>
-              <button className={id === "ready" ? "regenerate-button" : "primary approve"} disabled={busy} onClick={() => design(entry)}>{pending === entry.slug ? "En proceso…" : id === "arthur" ? "Enviar a Lara" : id === "ready" ? "Regenerar demo" : "Revisar demo"} <ChevronRight /></button>
-              {id === "ready" && (entry.approvedAt ? <div className="approved"><Check /> Aprobado</div> : <button className="primary approve" disabled={busy} onClick={() => approve(entry)}>Dar el Va <ChevronRight /></button>)}
+              <button className={id === "ready" ? "regenerate-button" : "primary approve"} disabled={busy} title="Lara genera la demo y Kratos revisa el nuevo contenido antes de pasar a aprobación." onClick={() => design(entry)}>{pending === entry.slug ? "En proceso…" : id === "arthur" ? "Enviar a Lara" : id === "ready" ? "Regenerar demo" : "Revisar demo"} <ChevronRight /></button>
+              {id === "ready" && (entry.approvedAt ? <div className="approved"><Check /> Aprobado</div> : <button className="primary approve" disabled={busy} title="Registra tu aprobación de la demo auditada. El envío por WhatsApp queda en tus manos." onClick={() => approve(entry)}>Dar el Va <ChevronRight /></button>)}
             </article>) : <div className="empty">{empty}</div>}
           </section>;
         })}</div>
