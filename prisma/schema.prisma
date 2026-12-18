@@ -15,6 +15,7 @@ model Prospect {
   address    String
   phone      String
   website    String?
+  whatsappOverride String?
   rating     Float?
   reviews    Int?
   source     String

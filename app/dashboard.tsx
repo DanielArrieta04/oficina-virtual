@@ -3,6 +3,8 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, ClipboardCheck, Command, Compass, Copy, MapPin, Moon, PencilRuler, Radar, ShieldCheck, Star, Sun, X } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { ContactRescue } from "@/components/ContactRescue";
+import { canEditContact } from "@/lib/contact";
 import { MissionGuide, MissionTracker, type Workflow } from "@/components/MissionGuide";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { parseOrder } from "@/lib/query";
@@ -153,6 +155,22 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
     }
   }
 
+  async function rescueContact(slug: string, contact: { whatsapp: string; maps: string }) {
+    setPending(slug);
+    setNotice("");
+    try {
+      const result = await request<{ accepted: boolean; output: string }>("/api/prospects/contact", { slug, ...contact });
+      setData(await request<Snapshot>("/api/agents/run"));
+      if (result.accepted) setStage("ready");
+      setNotice(result.output);
+      return result.accepted ? null : result.output;
+    } catch (error) {
+      return (error as Error).message;
+    } finally {
+      setPending(null);
+    }
+  }
+
   async function copyPitch(entry: Entry) {
     try {
       await navigator.clipboard.writeText(pitch(entry, demoOrigin || window.location.origin));
@@ -215,10 +233,11 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
               <p>{id === "kratos" || id === "ready" ? entry.verdict : entry.diagnosis}</p>
               {id === "arthur" && <div className="prospect-contact">{entry.phone || "Contacto simulado"} · {entry.website ? <a href={entry.website} target="_blank" rel="noreferrer">Ver sitio</a> : "Sin web en ficha"}</div>}
               <div className="prospect-actions">
-                {(entry.stage !== "arthur" || entry.source === "sample") && <a href={"/demo/" + encodeURIComponent(entry.slug)}>Ver demo <ArrowUpRight /></a>}
+                {(entry.stage !== "arthur" || entry.source === "sample") && <a href={"/demo/" + encodeURIComponent(entry.slug) + "?editar=1"}>Ver demo <ArrowUpRight /></a>}
                 {id === "ready" && <button title="Copia el texto y el enlace de la demo. Tú decides cuándo enviarlo por WhatsApp." onClick={() => copyPitch(entry)} aria-label={"Copiar mensaje de WhatsApp para " + entry.name}><Copy /> Copiar mensaje de WhatsApp</button>}
               </div>
               <button className={id === "ready" ? "regenerate-button" : "primary approve"} disabled={busy} title="Lara genera la demo y Kratos revisa el nuevo contenido antes de pasar a aprobación." onClick={() => design(entry)}>{pending === entry.slug ? "En proceso…" : id === "arthur" ? "Enviar a Lara" : id === "ready" ? "Regenerar demo" : "Revisar demo"} <ChevronRight /></button>
+              {canEditContact(entry) && <ContactRescue slug={entry.slug} name={entry.name} existingWhatsapp={entry.whatsappOverride} existingMaps={entry.mapsUrl} pending={busy} onSave={rescueContact} />}
               {id === "ready" && (entry.approvedAt ? <div className="approved"><Check /> Aprobado</div> : <button className="primary approve" disabled={busy} title="Registra tu aprobación de la demo auditada. El envío por WhatsApp queda en tus manos." onClick={() => approve(entry)}>Dar el Va <ChevronRight /></button>)}
             </article>) : <div className="empty">{empty}</div>}
           </section>;

@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import type { Prospect } from "@/generated/prisma/client";
+import { editorialCopy, genericDemoCopy, isDemoCopy } from "./demo-copy";
+import { geminiKey } from "./gemini";
 import { reviewDemo, writeDemo } from "./demo-agents";
 import { priority } from "./contact";
 import { placeHours, rank, searchPlaces } from "./places";
@@ -130,6 +132,23 @@ async function designAndReview(slugs: string[]) {
   const ready = await db.prospect.count({ where: { slug: { in: slugs }, stage: "ready", verdict: seal } });
   return { ready };
 }
+
+export async function auditSavedDemo(slug: string) {
+  const entry = await db.prospect.findUniqueOrThrow({ where: { slug } });
+  if (entry.stage !== "kratos") throw new Error("La ficha cambió de etapa antes de la auditoría.");
+  const copy = isDemoCopy(entry.demoCopy) && !genericDemoCopy(entry.demoCopy) ? entry.demoCopy : editorialCopy(entry);
+  const review = await demoTask("kratos", entry.name,
+    (profile) => reviewDemo(entry, copy, profile, Boolean(geminiKey()) && isDemoCopy(entry.demoCopy)),
+    (result) => result.provider + " · " + result.verdict);
+  const accepted = review.verdict === seal;
+  const update = await db.prospect.updateMany({
+    where: { slug, stage: "kratos", updatedAt: entry.updatedAt },
+    data: { verdict: review.verdict, stage: accepted ? "ready" : "kratos" },
+  });
+  if (!update.count) throw new Error("La ficha cambió durante la auditoría. Vuelve a revisarla.");
+  return { accepted, output: review.verdict };
+}
+
 
 export async function designProspect(slug: string, regenerate = false) {
   const prospect = await db.prospect.findUnique({ where: { slug } });
