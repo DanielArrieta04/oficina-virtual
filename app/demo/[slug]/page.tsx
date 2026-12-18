@@ -1,5 +1,6 @@
+import type { Viewport } from "next";
 import Image from "next/image";
-import { ArrowDown, ArrowUpRight, CalendarDays, Clock, Compass, DraftingCompass, Layers, MapPin, MessageCircle, Phone, Star, Stethoscope, Utensils } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CalendarDays, Clock, Compass, Route, DraftingCompass, Layers, MapPin, MessageCircle, Phone, Star, Stethoscope, Utensils } from "lucide-react";
 import { notFound } from "next/navigation";
 import { mapsLink, whatsappUrl } from "@/lib/contact";
 import { db } from "@/lib/db";
@@ -10,13 +11,14 @@ import { LayoutPicker } from "./layout-picker";
 import { Reservation } from "./reservation";
 import "./venue.css";
 
+export const viewport: Viewport = { viewportFit: "cover" };
 export const dynamic = "force-dynamic";
 
 export default async function Demo({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ estilo?: string | string[] }>;
+  searchParams: Promise<{ estilo?: string | string[]; editar?: string | string[] }>;
 }) {
-  const [{ slug }, { estilo }] = await Promise.all([params, searchParams]);
+  const [{ slug }, { estilo, editar }] = await Promise.all([params, searchParams]);
   const entry = await db.prospect.findUnique({ where: { slug } });
   if (!entry || (entry.source !== "sample" && entry.stage === "arthur")) notFound();
 
@@ -30,9 +32,9 @@ export default async function Demo({ params, searchParams }: {
   const photo = barber ? { id: "photo-1572663459735-75425e957ab9", alt: "Interior de una barbería con sillones de cuero" }
     : dining && layout === "nocturno" ? { id: "photo-1514933651103-005eec06c04b", alt: "Bar con iluminación nocturna" }
     : { id: theme.photo, alt: theme.alt };
-  const whatsapp = sample ? null : whatsappUrl(entry.phone, entry.website, entry.name);
+  const whatsapp = sample ? null : whatsappUrl(entry.phone, entry.website, entry.name, entry.whatsappOverride);
   const map = mapsLink(entry.mapsUrl);
-  const directions = map ? "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(entry.address) + "&destination_place_id=" + encodeURIComponent(entry.slug) : null;
+  const directions = !sample && entry.address ? "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(entry.name + ", " + entry.address) + (entry.source === "google" ? "&destination_place_id=" + encodeURIComponent(entry.slug) : "") : null;
   const hours = Array.isArray(entry.hours) ? entry.hours.filter((hour): hour is string => typeof hour === "string") : [];
   const phone = sample ? "" : entry.phone.replace(/[^+\d]/g, "");
   const score = !sample ? entry.rating?.toFixed(1) : null;
@@ -64,7 +66,7 @@ export default async function Demo({ params, searchParams }: {
     <div className="venue-service-list">{copy.services.map((service, index) => {
       const Icon = icons[index];
       return <article key={index} className="venue-service">
-        {layout === "bento" && <Icon aria-hidden="true" />}<h3>{service.title}</h3><p>{service.description}</p>
+        {(layout === "bento" || layout === "swift") && <Icon aria-hidden="true" />}{layout === "swift" && index === 0 && <p className="swift-service-tag">{entry.sector}</p>}<h3>{service.title}</h3><p>{service.description}</p>
       </article>;
     })}</div>
   </section>;
@@ -78,14 +80,14 @@ export default async function Demo({ params, searchParams }: {
     <div><MapPin /><div><h3>Dirección</h3><address>{entry.address}</address>
       {directions && <a className="venue-text-link" href={directions} target="_blank" rel="noreferrer">Cómo llegar <ArrowUpRight /></a>}
     </div></div>
-    {hours.length > 0 && <div><Clock /><div><h3>Horarios</h3><ul>{hours.map((hour) => <li key={hour}>{hour}</li>)}</ul></div></div>}
+    {hours.length > 0 && <div><Clock /><details className="venue-hours"><summary>Horarios <ArrowDown aria-hidden="true" /></summary><ul>{hours.map((hour) => <li key={hour}>{hour}</li>)}</ul></details></div>}
     {phone && <div><Phone /><div><h3>Teléfono</h3><a href={"tel:" + phone}>{entry.phone}</a></div></div>}
   </div>;
-  const form = whatsapp && <div className="venue-booking"><h3>{theme.formTitle}</h3><Reservation whatsapp={whatsapp} name={entry.name} dining={dining} /></div>;
+  const form = whatsapp && <div className="venue-booking"><h3>{theme.formTitle}</h3><Reservation whatsapp={whatsapp} name={entry.name} dining={dining} instant={layout === "swift"} /></div>;
   const contact = <section className="venue-contact" id="ubicacion"><h2>Ubicación y contacto</h2><div className="venue-contact-grid">{visit}{form}</div></section>;
 
   return <main id="inicio" className={"venue venue-" + sector + " layout-" + layout} data-layout={layout}>
-    {estilo === undefined && <LayoutPicker selected={layout} />}
+    {(editar === "1" || estilo === undefined) && <LayoutPicker selected={layout} publicOrigin={process.env.DEMO_PUBLIC_ORIGIN || undefined} />}
     {layout === "editorial" && <>
       {navigation}
       <section className="immersive-hero">{image}<div className="immersive-copy">{title}{rating}<div className="venue-actions">{action}<a href="#servicios" className="venue-text-link">Explorar <ArrowDown /></a></div></div></section>
@@ -110,6 +112,20 @@ export default async function Demo({ params, searchParams }: {
       <section className="night-hero">{image}<div className="night-copy">{title}{rating}{action}</div></section>
       <div className="night-flow"><section id="ubicacion" className="night-booking"><h2>{whatsapp ? (dining ? "Reservar" : "Agendar") : "Visítanos"}</h2>{form}{visit}</section><div>{services}{reviews}</div></div>
     </div>}
+    {layout === "swift" && <div className="venue-shell swift-shell">
+      {navigation}
+      <section className="swift-summary" aria-label="Resumen">
+        <div><MapPin /><span><small>Ubicación</small><strong>{area}</strong></span></div>
+        {score && <a href="#resenas"><Star /><span><small>Google Maps</small><strong>{score} {entry.reviews !== null && <span>· {entry.reviews} reseñas</span>}</strong></span></a>}
+        <a href={whatsapp || "#ubicacion"} target={whatsapp ? "_blank" : undefined} rel={whatsapp ? "noreferrer" : undefined}><CalendarDays /><span><small>Disponibilidad</small><strong>{whatsapp ? "Consultar por WhatsApp" : "Ver contacto"}</strong></span></a>
+      </section>
+      <section className="swift-hero"><div>{title}{action}</div>{image}</section>
+      {services}{contact}{reviews}
+    </div>}
+    <nav className="venue-thumb-bar" aria-label="Acciones rápidas">
+      <a className="venue-thumb-map" href={directions || "#ubicacion"} target={directions ? "_blank" : undefined} rel={directions ? "noreferrer" : undefined}><Route /> {directions ? "Cómo llegar" : "Ubicación"}</a>
+      <a className="venue-button" href={whatsapp || "#ubicacion"} target={whatsapp ? "_blank" : undefined} rel={whatsapp ? "noreferrer" : undefined}><MessageCircle /> {whatsapp ? dining ? "Reservar" : "WhatsApp" : "Ver contacto"}</a>
+    </nav>
     <footer className="venue-footer venue-shell"><a className="venue-wordmark" href="#inicio">{entry.name}</a><span>{area}</span></footer>
   </main>;
 }

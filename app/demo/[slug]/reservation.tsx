@@ -3,7 +3,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
-export function Reservation({ whatsapp, name, dining }: { whatsapp: string; name: string; dining: boolean }) {
+export function Reservation({ whatsapp, name, dining, instant = false }: { whatsapp: string; name: string; dining: boolean; instant?: boolean }) {
   const [link, setLink] = useState("");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
 
@@ -24,7 +24,8 @@ export function Reservation({ whatsapp, name, dining }: { whatsapp: string; name
     ].filter(Boolean).join("\n");
     const url = new URL(whatsapp);
     url.searchParams.set("text", message);
-    setLink(url.href);
+    if (instant) window.location.assign(url.href);
+    else setLink(url.href);
   }
 
   return <form className="venue-form" onSubmit={prepare} onChange={() => setLink("")}>
@@ -36,6 +37,6 @@ export function Reservation({ whatsapp, name, dining }: { whatsapp: string; name
     </div>
     <label>{dining ? "Detalles de la reserva" : "Motivo de contacto"}<textarea name="details" rows={2} maxLength={280} /></label>
     {link ? <a className="venue-button" href={link} target="_blank" rel="noreferrer">Abrir WhatsApp <ArrowUpRight /></a>
-      : <button className="venue-button" type="submit">Preparar mensaje <ArrowUpRight /></button>}
+      : <button className="venue-button" type="submit">{instant ? "Abrir WhatsApp" : "Preparar mensaje"} <ArrowUpRight /></button>}
   </form>;
 }
