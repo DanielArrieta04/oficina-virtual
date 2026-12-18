@@ -91,6 +91,8 @@ export function isDemoCopy(value: unknown): value is DemoCopy {
 export const filler = /lorem ipsum|servicios propuestos|pendiente de confirmar con el negocio|soluciones innovadoras|experiencia inolvidable|descubre los sabores|una experiencia unica|donde la pasion|lujo y sofisticacion|propuesta de sitio|borrador|al siguiente nivel|calidad que mereces|tu mejor version|compromiso con la excelencia/i;
 
 export function genericDemoCopy(copy: DemoCopy) {
+  const directoryCopy = /\b(?:cuenta con (?:una )?calificacion|(?:un espacio|somos un establecimiento) (?:ubicado|situado)|se encuentra ubicad[oa])\b/;
+  if (directoryCopy.test(normalize(copy.headline + " " + copy.introduction))) return true;
   return [copy.headline, copy.introduction, copy.trust, ...copy.services.flatMap(({ title, description }) => [title, description])]
     .some((text) => filler.test(normalize(text)) || /https?:\/\/|<[^>]+>/.test(text));
 }

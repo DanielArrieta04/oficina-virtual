@@ -18,7 +18,7 @@ html:has(.venue) { scroll-behavior: smooth; }
   position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 5;
   display: flex; align-items: center; gap: 5px; max-width: calc(100% - 28px);
   border: 1px solid var(--line); border-radius: 7px; padding: 5px 7px; font-size: 12px;
-  color: var(--ink); background: var(--paper); opacity: .52; transition: opacity 250ms var(--ease);
+  color: var(--ink); background: var(--paper); opacity: 0; transition: opacity 250ms var(--ease);
 }
 .venue-layout-picker:hover, .venue-layout-picker:focus-within { opacity: 1; }
 .venue-layout-picker select { cursor: pointer; max-width: 150px; min-height: 26px; }
@@ -143,7 +143,7 @@ html:has(.venue) { scroll-behavior: smooth; }
   .venue-nav nav { order: 3; width: 100%; flex-wrap: wrap; }
   .layout-editorial .venue-nav { top: 47px; padding: 9px 11px; }
   .venue-nav .venue-button { min-height: 34px; padding: 6px 8px; }
-  .venue-layout-picker { opacity: .86; }
+
   .venue-services, .venue-reviews, .venue-contact-grid, .layout-editorial .venue-services, .night-hero, .night-flow, .studio-grid { grid-template-columns: minmax(0, 1fr); }
   .immersive-hero { min-height: max(620px, 94svh); }
   .bento-intro, .bento-hero .venue-photo { grid-column: 1 / -1; }
@@ -153,3 +153,10 @@ html:has(.venue) { scroll-behavior: smooth; }
   .studio-grid > :last-child { border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (prefers-reduced-motion: reduce) { html:has(.venue) { scroll-behavior: auto; } }
+
+@media (hover: none) {
+  .venue-layout-picker { opacity: .86; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .venue-layout-picker { transition: none; }
+}

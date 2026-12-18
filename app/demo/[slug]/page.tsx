@@ -85,7 +85,7 @@ export default async function Demo({ params, searchParams }: {
   const contact = <section className="venue-contact" id="ubicacion"><h2>Ubicación y contacto</h2><div className="venue-contact-grid">{visit}{form}</div></section>;
 
   return <main id="inicio" className={"venue venue-" + sector + " layout-" + layout} data-layout={layout}>
-    <LayoutPicker selected={layout} />
+    {estilo === undefined && <LayoutPicker selected={layout} />}
     {layout === "editorial" && <>
       {navigation}
       <section className="immersive-hero">{image}<div className="immersive-copy">{title}{rating}<div className="venue-actions">{action}<a href="#servicios" className="venue-text-link">Explorar <ArrowDown /></a></div></div></section>
