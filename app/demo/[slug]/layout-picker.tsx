@@ -2,10 +2,11 @@
 
 import { Check, Copy, PanelsTopLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 
-export function LayoutPicker({ selected, options, publicOrigin }: { selected: string; options: { label: string; value: string }[]; publicOrigin?: string }) {
+export function LayoutPicker({ selected, options, inspection, publicOrigin }: { selected: string; options: { label: string; value: string }[]; inspection?: string[][]; publicOrigin?: string }) {
   const router = useRouter();
+  const inspectorId = useId();
   const [feedback, setFeedback] = useState("");
 
   async function copyClientLink() {
@@ -38,6 +39,15 @@ export function LayoutPicker({ selected, options, publicOrigin }: { selected: st
     <button type="button" onClick={copyClientLink} aria-label="Copiar enlace para el cliente" title="Copiar enlace para el cliente">
       {feedback === "Enlace copiado" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
     </button>
+    {inspection && <>
+      <button className="venue-tokens-toggle" type="button" popoverTarget={inspectorId}>Ver tokens</button>
+      <aside className="venue-token-popover" id={inspectorId} popover="auto" aria-label="Tokens del estilo activo">
+        <strong>Tokens del estilo activo</strong>
+        <dl>{inspection.map(([label, value]) => <div key={label}>
+          <dt>{label}</dt><dd>{/^#|^rgba?\(/i.test(value) && <span aria-hidden="true" style={{ backgroundColor: value }} />}<code>{value}</code></dd>
+        </div>)}</dl>
+      </aside>
+    </>}
     <span className="venue-share-feedback" role="status">{feedback}</span>
   </div>;
 }

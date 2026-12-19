@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { demoCategory, shortDemoAddress, demoTheme, demoThemes, editorialCopy, genericDemoCopy, isDemoCopy } from "@/lib/demo-copy";
 import { recommendLayout } from "@/lib/demo-layout";
 import { normalize } from "@/lib/catalog";
-import { designOptions, listDesignSystems, pickDesignSystem } from "@/lib/design-systems";
+import { designFontStylesheet, designOptions, listDesignSystems, pickDesignSystem } from "@/lib/design-systems";
 import { HoverImageReveal, MagneticButton, OdometerMetric, SplitTextReveal, StickyGlassNavbar } from "./venue-motion";
 import { LayoutPicker } from "./layout-picker";
 import { Reservation } from "./reservation";
@@ -36,15 +36,26 @@ export default async function Demo({ params, searchParams }: {
   );
   const { tokens } = system;
   const rhythm = tokens.surfaceRhythm;
+  const stylesheet = designFontStylesheet(tokens);
   const designStyle = {
-    "--paper": tokens.paper, "--ink": tokens.ink, "--tone": tokens.accent, "--accent-copy": tokens.accentText,
-    "--action-bg": tokens.actionBg, "--action-text": tokens.actionText,
-    "--card": tokens.surface, "--line": tokens.line, "--venue-radius": tokens.cardRadius, "--pill-radius": tokens.pillRadius,
-    "--venue-tracking": tokens.tracking, "--font-heading": tokens.fontHeading, "--font-body": tokens.fontBody,
+    "--ds-bg": tokens.paper, "--ds-surface": tokens.surface, "--ds-text": tokens.ink, "--ds-muted": tokens.muted,
+    "--ds-accent": tokens.accent, "--ds-accent-text": tokens.accentText, "--ds-border": tokens.line, "--ds-section-bg": tokens.sectionBg,
+    "--ds-radius-card": tokens.cardRadius, "--ds-radius-btn": tokens.buttonRadius,
+    "--ds-font-heading": tokens.fontHeading, "--ds-font-body": tokens.fontBody,
+    "--ds-action-bg": tokens.actionBg, "--ds-action-text": tokens.actionText, "--venue-tracking": tokens.tracking,
     "--stage-bg": rhythm?.stage, "--stage-ink": rhythm?.stageInk, "--stage-card": rhythm?.stageCard,
     "--band-bg": rhythm?.band, "--band-ink": rhythm?.bandInk, "--band-card": rhythm?.bandCard,
     colorScheme: tokens.colorScheme,
   } as CSSProperties;
+  const inspection = [
+    ["Layout base", tokens.baseLayout], ["Layout activo", layout], ["Polaridad", tokens.colorScheme],
+    ["Fondo", tokens.paper], ["Superficie", tokens.surface], ["Texto", tokens.ink], ["Secundario", tokens.muted],
+    ["Acento", tokens.accent], ["Texto de acento", tokens.accentText], ["Borde", tokens.line],
+    ["Botón", tokens.actionBg], ["Texto del botón", tokens.actionText],
+    ["Radio de tarjeta", tokens.cardRadius], ["Radio de botón", tokens.buttonRadius],
+    ["Titulares", tokens.fontHeading], ["Cuerpo", tokens.fontBody], ["Textura", tokens.texture],
+    ["Servicios", tokens.servicePresentation], ...(tokens.sectionBg ? [["Banda de servicios", tokens.sectionBg]] : []),
+  ];
   const dining = sector === "food";
   const barber = /barber/.test(normalize(entry.sector + " " + entry.name));
   const photo = barber ? { id: "photo-1572663459735-75425e957ab9", alt: "Interior de una barbería con sillones de cuero" }
@@ -97,6 +108,10 @@ export default async function Demo({ params, searchParams }: {
     <h2>{dining ? "Carta y reservas" : theme.label}</h2>
     <HoverImageReveal photos={previewPhotos}>{copy.services.map((service, index) => {
       const Icon = icons[index];
+      if (tokens.servicePresentation === "accordion") return <details key={index} name="venue-services" className="venue-service venue-service-accordion" data-service-photo={index}>
+        <summary><Icon aria-hidden="true" /><span>{service.title}</span><ArrowDown aria-hidden="true" /></summary>
+        <p>{service.description}</p>
+      </details>;
       return <article key={index} className="venue-service" data-service-photo={index}>
         {(layout === "bento" || layout === "swift") && <Icon aria-hidden="true" />}{layout === "swift" && index === 0 && <p className="swift-service-tag">{demoCategory(entry.sector)}</p>}<h3>{service.title}</h3><p>{service.description}</p>
       </article>;
@@ -118,8 +133,9 @@ export default async function Demo({ params, searchParams }: {
   const form = whatsapp && <div className="venue-booking"><h3>{theme.formTitle}</h3><Reservation whatsapp={whatsapp} name={entry.name} dining={dining} instant={layout === "swift"} /></div>;
   const contact = <section className="venue-contact" id="ubicacion"><h2>Ubicación y contacto</h2><div className="venue-contact-grid">{visit}{form}</div></section>;
 
-  return <main id="inicio" className={"venue venue-" + sector + " layout-" + layout} data-layout={layout} data-design-system={system.slug} data-texture={tokens.texture} style={designStyle}>
-    {(editar === "1" || estilo === undefined) && <LayoutPicker selected={selected} options={designOptions(systems)} publicOrigin={process.env.DEMO_PUBLIC_ORIGIN || undefined} />}
+  return <main id="inicio" className={"venue venue-" + sector + " layout-" + layout} data-layout={layout} data-design-system={system.slug} data-texture={tokens.texture} data-ds-scheme={tokens.colorScheme} data-service-layout={tokens.servicePresentation} style={designStyle}>
+    {stylesheet && <link rel="stylesheet" href={stylesheet} precedence="default" />}
+    {(editar === "1" || estilo === undefined) && <LayoutPicker selected={selected} options={designOptions(systems)} inspection={editar === "1" ? inspection : undefined} publicOrigin={process.env.DEMO_PUBLIC_ORIGIN || undefined} />}
     {navigation}
     {layout === "editorial" && <>
 

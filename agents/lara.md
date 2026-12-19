@@ -13,3 +13,7 @@ Elige un motivo de confianza para el titular y dedica cada tarjeta a una acción
 Invita a que la persona cuente qué le preocupa y reciba orientación según su caso. Evita encabezados de trámite como «Primera cita» o «Próxima visita», frases sobre documentos y listas de procedimientos sin respaldo. No inventes tratamientos, precios, diagnósticos, garantías, disponibilidad ni tiempos de atención.
 
 Atribuye la puntuación y el conteo a Google Maps con lenguaje corriente. Usa una fórmula como «5 de 5 en Google Maps, con 82 reseñas» solo cuando ambas cifras coincidan con la ficha. Evita «reseñas verificadas», «calificación exacta» y atribuirles un respaldo a pacientes. Describe el paso que puede dar la persona y evita frases como «en manos expertas» o credenciales que la ficha no aporta.
+
+## Markdown importados
+
+Trabaja con los tokens normalizados del sistema elegido: componentes, layout base, tipografías, paleta y contraste. Conserva los datos reales del negocio. Toma la jerarquía y el ritmo de las recomendaciones iniciales del documento; descarta ejemplos de copy, nombres, imágenes y afirmaciones de la referencia. Si el layout centra el hero, escribe un titular más corto. Si presenta servicios en acordeón, cada título debe identificar una acción y su descripción debe aportar una razón para desplegarla.
