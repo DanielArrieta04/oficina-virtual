@@ -30,6 +30,15 @@ export function demoTheme(sector: string) {
   return "studio";
 }
 
+export function demoCategory(sector: string) {
+  if (/odont|dental/.test(normalize(sector))) return "Odontología";
+  return { food: "Gastronomía", health: "Salud", architecture: "Arquitectura y obra", studio: "Servicios" }[demoTheme(sector)];
+}
+
+export function shortDemoAddress(address: string) {
+  return address.split(",")[0].replace(/\s*#.*$/, "").trim();
+}
+
 export function editorialCopy(facts: DemoFacts): DemoCopy {
   const { name, zone, sector } = facts;
   const area = zone.toLowerCase() === "bogotá" ? "Bogotá" : zone + ", Bogotá";
@@ -49,13 +58,13 @@ export function editorialCopy(facts: DemoFacts): DemoCopy {
     ],
   };
   if (theme === "health") return { layout,
-    headline: "Prepara tu próxima consulta.",
-    introduction: "Coordina tu visita a " + name + " en " + area + " y consulta qué necesitas llevar.",
+    headline: "Habla con el consultorio sobre lo que te preocupa.",
+    introduction: "Ponte en contacto con " + name + " en " + area + " y elige cuándo te gustaría consultar.",
     trust,
     services: [
-      { title: "Motivo de consulta", description: "Pregunta qué profesional atiende el motivo de tu visita antes de reservar." },
-      { title: "Primera cita", description: "Confirma disponibilidad y pregunta por la documentación que debes llevar." },
-      { title: "Próxima visita", description: "Si ya tienes indicaciones del equipo, consulta cómo programar tu siguiente cita." },
+      { title: "Cuéntanos qué te preocupa", description: "Escríbele al equipo sobre el motivo de tu consulta y pregunta cómo puede orientarte." },
+      { title: "Conoce las valoraciones", description: "Revisa la puntuación publicada en Google Maps al elegir a quién consultar." },
+      { title: "Encuentra un momento para tu cita", description: "Comparte cuándo te queda bien y consulta la disponibilidad del consultorio." },
     ],
   };
   if (theme === "architecture") return { layout,

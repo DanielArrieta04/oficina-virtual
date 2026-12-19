@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUpRight, CalendarDays, Clock, Compass, Route, DraftingC
 import { notFound } from "next/navigation";
 import { mapsLink, whatsappUrl } from "@/lib/contact";
 import { db } from "@/lib/db";
-import { demoTheme, demoThemes, editorialCopy, genericDemoCopy, isDemoCopy } from "@/lib/demo-copy";
+import { demoCategory, shortDemoAddress, demoTheme, demoThemes, editorialCopy, genericDemoCopy, isDemoCopy } from "@/lib/demo-copy";
 import { recommendLayout } from "@/lib/demo-layout";
 import { normalize } from "@/lib/catalog";
 import { designOptions, listDesignSystems, pickDesignSystem } from "@/lib/design-systems";
@@ -59,7 +59,11 @@ export default async function Demo({ params, searchParams }: {
   const reviewLabel = entry.reviews == null ? "Google Maps" : <><OdometerMetric value={entry.reviews} /> reseñas en Google Maps</>;
   const sectorIcon = { food: Utensils, health: Stethoscope, architecture: DraftingCompass, studio: Layers }[sector];
   const icons = [sectorIcon, CalendarDays, Compass, Layers];
-  const area = normalize(entry.zone) === "bogota" ? "Bogotá" : entry.zone + ", Bogotá";
+  const neighborhood = entry.zone.split(",")[0].replace(/\s+Bogot[aá](?:\s+D\.?\s*C\.?)?$/i, "").trim();
+  const district = /^bogota(?:\s+d\.?\s*c\.?)?$/.test(normalize(neighborhood)) ? "" : neighborhood;
+  const area = district ? district + ", Bogotá" : "Bogotá";
+  const street = shortDemoAddress(entry.address);
+  const summaryLocation = [district, normalize(street) !== "bogota" && normalize(street) !== normalize(district) ? street : ""].filter(Boolean).join(" · ");
 
   const navigation = <StickyGlassNavbar>
     <a className="venue-wordmark" href="#inicio">{entry.name}</a>
@@ -94,7 +98,7 @@ export default async function Demo({ params, searchParams }: {
     <HoverImageReveal photos={previewPhotos}>{copy.services.map((service, index) => {
       const Icon = icons[index];
       return <article key={index} className="venue-service" data-service-photo={index}>
-        {(layout === "bento" || layout === "swift") && <Icon aria-hidden="true" />}{layout === "swift" && index === 0 && <p className="swift-service-tag">{entry.sector}</p>}<h3>{service.title}</h3><p>{service.description}</p>
+        {(layout === "bento" || layout === "swift") && <Icon aria-hidden="true" />}{layout === "swift" && index === 0 && <p className="swift-service-tag">{demoCategory(entry.sector)}</p>}<h3>{service.title}</h3><p>{service.description}</p>
       </article>;
     })}</HoverImageReveal>
   </section>;
@@ -132,7 +136,7 @@ export default async function Demo({ params, searchParams }: {
       {services}{contact}{reviews}
     </div>}
     {layout === "estudio" && <>
-      <div className="venue-shell"><section className="studio-header">{title}<div className="studio-index"><p>{entry.sector}</p><p>{area}</p>{action}</div></section></div>
+      <div className="venue-shell"><section className="studio-header">{title}<div className="studio-index"><p>{demoCategory(entry.sector)}</p><p>{area}</p>{action}</div></section></div>
       <div className="studio-bleed">{image}</div>
       <div className="venue-shell"><div className="studio-grid"><section id="ubicacion" className="studio-facts"><h2>Ficha de contacto</h2>{visit}{form}</section>{services}</div>{reviews}</div>
     </>}
@@ -144,7 +148,7 @@ export default async function Demo({ params, searchParams }: {
     {layout === "swift" && <div className="venue-shell swift-shell">
 
       <section className="swift-summary" aria-label="Resumen">
-        <div><MapPin /><span><small>Ubicación</small><strong>{area}</strong></span></div>
+        <a href="#ubicacion"><MapPin /><span><small>Ubicación</small><strong>{summaryLocation || "Ver ubicación"}</strong></span></a>
         {score !== null && <a href="#resenas"><Star /><span><small>Google Maps</small><strong><OdometerMetric value={score} decimals={1} /> {entry.reviews !== null && <span>· <OdometerMetric value={entry.reviews} /> reseñas</span>}</strong></span></a>}
         <a href={whatsapp || "#ubicacion"} target={whatsapp ? "_blank" : undefined} rel={whatsapp ? "noreferrer" : undefined}><CalendarDays /><span><small>Disponibilidad</small><strong>{whatsapp ? "Consultar por WhatsApp" : "Ver contacto"}</strong></span></a>
       </section>
