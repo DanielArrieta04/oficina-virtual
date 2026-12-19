@@ -1,3 +1,5 @@
+import { publicDemoUrl } from "./public-demo-url";
+import { isDemoCopy } from "./demo-copy";
 import { priority, httpsUrl, whatsappUrl } from "./contact";
 import { demoTheme, demoCategory } from "./demo-copy";
 import { normalize } from "./catalog";
@@ -52,8 +54,9 @@ export function commercialDiagnosis(entry: Business) {
   return (proof ? "Tiene " + proof + ". " : "") + site + " " + opportunity;
 }
 
-export function salesPitch(entry: Business & { slug: string }, origin: string) {
-  const url = new URL("/demo/" + encodeURIComponent(entry.slug), origin);
+export function salesPitch(entry: Business & { slug: string; demoCopy?: unknown }, origin: string) {
+  const style = isDemoCopy(entry.demoCopy) ? entry.demoCopy.designSystem || entry.demoCopy.layout : undefined;
+  const url = publicDemoUrl(entry.slug, origin, style);
   const zone = entry.zone.trim() || "Bogotá";
   const location = /\bbogota\b/.test(normalize(zone)) ? zone : zone + ", Bogotá";
   const proof = reputation(entry);
@@ -67,5 +70,5 @@ export function salesPitch(entry: Business & { slug: string }, origin: string) {
     : "Hay una oportunidad de acortar el camino entre la ficha y el contacto.";
   return "Hola, equipo de " + entry.name + ". Soy Daniel, de HQ Bogotá. " + opening + " " + gap +
     " Esta demo está pensada para enlazarla desde Google Maps y recibir consultas por WhatsApp con " + qualification +
-    " desde el primer mensaje: " + url.href + " ¿Les gustaría revisarla juntos?";
+    " desde el primer mensaje: " + url + " ¿Les gustaría revisarla juntos?";
 }

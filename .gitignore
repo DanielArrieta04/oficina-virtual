@@ -7,4 +7,4 @@ prisma/*.db*
 *.tsbuildinfo
 next-env.d.ts
 generated/prisma/
-
+generated/prisma-sqlite/

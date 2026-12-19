@@ -9,7 +9,7 @@ Requiere Node.js 20.19, 22.12 o 24 y npm. En Windows PowerShell se puede usar `n
 ```powershell
 Copy-Item .env.example .env
 npm install
-npm run db:migrate
+npm run db:migrate:local
 npm run db:seed
 npm run dev
 ```
@@ -28,12 +28,31 @@ Abre [http://localhost:3000](http://localhost:3000). Prueba «Buscar clínicas e
 
 En el lanzador, **Buscar** guarda resultados en la Bitácora de Arthur. **Enviar a Lara** genera la propuesta y la pasa a Kratos. **Lanzar misión** ejecuta ambas etapas. La prioridad indica si la ficha carece de web, enlaza un canal social o ya enlaza un dominio propio.
 
-El pitch usa la dirección actual de la oficina. Configura `DEMO_PUBLIC_ORIGIN` únicamente si ya sirves las demos desde una dirección accesible para el destinatario. Copiar el mensaje no publica la demo ni envía WhatsApp.
+Configura `NEXT_PUBLIC_PUBLIC_URL` antes del build para usar el dominio público en los enlaces y en el pitch de WhatsApp. Copiar el mensaje no publica la demo ni envía WhatsApp.
 
 La generación de demos usa Gemini 2.5 Flash con `GEMINI_API_KEY` o, en su ausencia, `GOOGLE_PLACES_API_KEY`. La clave debe permitir la Gemini Developer API. Si Gemini no está disponible durante la redacción, Lara usa contenido editorial local y registra el motivo. Kratos revisa el contenido generado y los enlaces antes de habilitar «Dar el Va». El formulario construye un mensaje de WhatsApp que el visitante decide abrir y enviar.
 
-Ejecuta `npm run db:migrate` para incorporar el contenido y los horarios de las demos, y `npm run db:seed` para actualizar las fichas de muestra. El botón **Regenerar demo** vuelve a solicitar la revisión del contenido nuevo.
+Ejecuta `npm run db:migrate:local` para incorporar el contenido y los horarios de las demos, y `npm run db:seed` para actualizar las fichas de muestra. El botón **Regenerar demo** vuelve a solicitar la revisión del contenido nuevo.
 
 Lara guarda el estilo visual en el JSON de cada demo. El selector de la página permite comparar los cuatro diseños y compartir la variante elegida con `?estilo=editorial`, `bento`, `estudio` o `nocturno`. Cambiar de estilo en la página no consume Gemini.
 
 **Regenerar demo** y **Regenerar todas las demos** requieren una `GEMINI_API_KEY` propia de Gemini. El lote recorre las demos existentes, informa el progreso y conserva el contenido si Gemini falla al redactar. Una variante nueva de una demo previamente lista debe pasar por Kratos para reemplazarla.
+
+## Publicar las demos en Vercel
+
+El desarrollo sigue usando SQLite con `npm run dev -- --port 3425`. Para publicar, configura `DATABASE_URL` con la conexión PostgreSQL de Neon o Supabase y `NEXT_PUBLIC_PUBLIC_URL` con el origen HTTPS público de las demos. Conserva los parámetros TLS del proveedor. Usa la URL con pool para Vercel y, si el proveedor ofrece una conexión directa, configura `DIRECT_URL` para aplicar las migraciones.
+
+Desde la carpeta que contiene `prisma/dev.db`, con Node.js 24:
+
+```powershell
+npm run db:generate
+npm run db:sync -- --dry-run
+# Define DATABASE_URL con la conexión PostgreSQL de destino en esta sesión.
+# Opcionalmente define DIRECT_URL con la conexión directa del mismo proyecto.
+npm run db:migrate
+npm run db:sync
+```
+
+El importador lee una copia temporal consistente de SQLite, que elimina al finalizar. Conserva las fichas y el contenido de sus demos según el slug y actualiza registros más antiguos que la copia local. Al repetirlo, los contadores nunca disminuyen. `SQLITE_SOURCE` permite indicar otra ruta de origen. La bitácora de agentes se queda en la oficina local.
+
+En Vercel usa `npm run build`. La oficina y sus APIs privadas devuelven 404 en producción. Las demos, el tracking por POST y sus recursos estáticos siguen disponibles. El selector de edición se usa desde la oficina local. Para reflejar nuevos cambios locales en el escaparate, ejecuta de nuevo `npm run db:sync` con la conexión de destino.

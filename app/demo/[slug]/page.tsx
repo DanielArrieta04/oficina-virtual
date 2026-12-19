@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import Image from "next/image";
 import { ArrowDown, ArrowUpRight, CalendarDays, Clock, Compass, Route, DraftingCompass, Layers, MapPin, MessageCircle, Phone, Star, Stethoscope, Utensils } from "lucide-react";
 import { notFound } from "next/navigation";
+import { isPublicDeployment } from "@/lib/public-deployment";
 import { mapsLink } from "@/lib/contact";
 import { businessWhatsapp } from "@/lib/growth";
 import { localBusinessSchema } from "@/lib/local-seo";
@@ -141,7 +142,7 @@ export default async function Demo({ params, searchParams }: {
     {stylesheet && <link rel="stylesheet" href={stylesheet} precedence="default" />}
     {editar !== "1" && <DemoView slug={slug} />}
     {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />}
-    {(editar === "1" || estilo === undefined) && <LayoutPicker selected={selected} options={designOptions(systems)} inspection={editar === "1" ? inspection : undefined} publicOrigin={process.env.DEMO_PUBLIC_ORIGIN || undefined} />}
+    {!isPublicDeployment() && (editar === "1" || estilo === undefined) && <LayoutPicker slug={slug} selected={selected} options={designOptions(systems)} inspection={editar === "1" ? inspection : undefined} publicOrigin={process.env.DEMO_PUBLIC_ORIGIN || undefined} />}
     {navigation}
     {layout === "editorial" && <>
 
