@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, ClipboardCheck, Command, Compass, Copy, MapPin, Moon, PencilRuler, Radar, ShieldCheck, Star, Sun, X } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, ClipboardCheck, Command, Compass, Copy, Link2, MapPin, Moon, PencilRuler, Radar, ShieldCheck, Star, Sun, X } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ContactRescue } from "@/components/ContactRescue";
-import { commercialStatuses, isCommercialStatus, salesPitch, type CommercialStatus } from "@/lib/growth";
+import { commercialStatuses, demoLinkFor, isCommercialStatus, salesPitch, type CommercialStatus } from "@/lib/growth";
+import { isDemoCopy } from "@/lib/demo-copy";
 import { canEditContact } from "@/lib/contact";
 import { MissionGuide, MissionTracker, type Workflow } from "@/components/MissionGuide";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -37,7 +38,7 @@ async function request<T>(url: string, payload?: object, method = "POST"): Promi
   return data;
 }
 
-export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initial: Snapshot; simulated: boolean; localChat: boolean; demoOrigin?: string }) {
+export function Dashboard({ initial, simulated, localChat }: { initial: Snapshot; simulated: boolean; localChat: boolean }) {
   const [data, setData] = useState(initial);
   const [dark, setDark] = useState(false);
   const [order, setOrder] = useState("");
@@ -180,8 +181,8 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
 
   async function copyPitch(entry: Entry) {
     try {
-      await navigator.clipboard.writeText(salesPitch(entry, demoOrigin || window.location.origin));
-      setNotice("Mensaje de " + entry.name + " copiado." + (demoOrigin ? "" : " El enlace usa la dirección actual de la oficina."));
+      await navigator.clipboard.writeText(salesPitch(entry));
+      setNotice("Mensaje de " + entry.name + " copiado.");
     } catch { setNotice("El navegador no permitió acceder al portapapeles."); }
   }
 
@@ -241,6 +242,7 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
               {id === "arthur" && <div className="prospect-contact">{entry.phone || "Contacto simulado"} · {entry.website ? <a href={entry.website} target="_blank" rel="noreferrer">Ver sitio</a> : "Sin web en ficha"}</div>}
               <div className="prospect-actions">
                 {(entry.stage !== "arthur" || entry.source === "sample") && <a href={"/demo/" + encodeURIComponent(entry.slug) + "?editar=1"}>Ver demo <ArrowUpRight /></a>}
+                {entry.stage !== "arthur" && isDemoCopy(entry.demoCopy) && <CopyPublicLink entry={entry} onError={() => setNotice("El navegador no permitió acceder al portapapeles.")} />}
                 {id === "ready" && <button title="Copia el texto y el enlace de la demo. Tú decides cuándo enviarlo por WhatsApp." onClick={() => copyPitch(entry)} aria-label={"Copiar mensaje de WhatsApp para " + entry.name}><Copy /> Copiar mensaje de WhatsApp</button>}
               </div>
               <button className={id === "ready" ? "regenerate-button" : "primary approve"} disabled={busy} title="Lara genera la demo y Kratos revisa el nuevo contenido antes de pasar a aprobación." onClick={() => design(entry)}>{pending === entry.slug ? "En proceso…" : id === "arthur" ? "Enviar a Lara" : id === "ready" ? "Regenerar demo" : "Revisar demo"} <ChevronRight /></button>
@@ -268,6 +270,31 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
     </main>
     {agent && <AgentDrawer key={agent} agent={agent} local={localChat} onClose={() => setAgent(null)} />}
   </div>;
+}
+
+function CopyPublicLink({ entry, onError }: { entry: Entry; onError: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const reset = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (reset.current !== null) clearTimeout(reset.current);
+  }, []);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(demoLinkFor(entry));
+      if (reset.current !== null) clearTimeout(reset.current);
+      setCopied(true);
+      reset.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      onError();
+    }
+  }
+
+  return <button type="button" onClick={copy}>
+    {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+    <span aria-live="polite">{copied ? "Link copiado" : "Copiar link público"}</span>
+  </button>;
 }
 
 function AgentDrawer({ agent, local, onClose }: { agent: Agent; local: boolean; onClose: () => void }) {

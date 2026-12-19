@@ -1,4 +1,4 @@
-import { publicDemoUrl } from "./public-demo-url";
+import { getPublicDemoUrl } from "./public-demo-url";
 import { isDemoCopy } from "./demo-copy";
 import { priority, httpsUrl, whatsappUrl } from "./contact";
 import { demoTheme, demoCategory } from "./demo-copy";
@@ -54,9 +54,13 @@ export function commercialDiagnosis(entry: Business) {
   return (proof ? "Tiene " + proof + ". " : "") + site + " " + opportunity;
 }
 
-export function salesPitch(entry: Business & { slug: string; demoCopy?: unknown }, origin: string) {
+export function demoLinkFor(entry: { slug: string; demoCopy?: unknown }) {
   const style = isDemoCopy(entry.demoCopy) ? entry.demoCopy.designSystem || entry.demoCopy.layout : undefined;
-  const url = publicDemoUrl(entry.slug, origin, style);
+  return getPublicDemoUrl(entry.slug, style);
+}
+
+export function salesPitch(entry: Business & { slug: string; demoCopy?: unknown }) {
+  const url = demoLinkFor(entry);
   const zone = entry.zone.trim() || "Bogotá";
   const location = /\bbogota\b/.test(normalize(zone)) ? zone : zone + ", Bogotá";
   const proof = reputation(entry);

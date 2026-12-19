@@ -3,16 +3,16 @@
 import { Check, Copy, PanelsTopLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { publicDemoUrl } from "@/lib/public-demo-url";
+import { getPublicDemoUrl } from "@/lib/public-demo-url";
 
-export function LayoutPicker({ slug, selected, options, inspection, publicOrigin }: { slug: string; selected: string; options: { label: string; value: string }[]; inspection?: string[][]; publicOrigin?: string }) {
+export function LayoutPicker({ slug, selected, options, inspection }: { slug: string; selected: string; options: { label: string; value: string }[]; inspection?: string[][] }) {
   const router = useRouter();
   const inspectorId = useId();
   const [feedback, setFeedback] = useState("");
 
   async function copyClientLink() {
     try {
-      await navigator.clipboard.writeText(publicDemoUrl(slug, publicOrigin || window.location.origin, selected));
+      await navigator.clipboard.writeText(getPublicDemoUrl(slug, selected));
       setFeedback("Enlace copiado");
     } catch {
       setFeedback("No se pudo copiar el enlace");

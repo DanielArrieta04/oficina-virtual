@@ -142,7 +142,7 @@ export default async function Demo({ params, searchParams }: {
     {stylesheet && <link rel="stylesheet" href={stylesheet} precedence="default" />}
     {editar !== "1" && <DemoView slug={slug} />}
     {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />}
-    {!isPublicDeployment() && (editar === "1" || estilo === undefined) && <LayoutPicker slug={slug} selected={selected} options={designOptions(systems)} inspection={editar === "1" ? inspection : undefined} publicOrigin={process.env.DEMO_PUBLIC_ORIGIN || undefined} />}
+    {!isPublicDeployment() && (editar === "1" || estilo === undefined) && <LayoutPicker slug={slug} selected={selected} options={designOptions(systems)} inspection={editar === "1" ? inspection : undefined} />}
     {navigation}
     {layout === "editorial" && <>
 
