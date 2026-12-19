@@ -3,7 +3,7 @@ import { isPublicDeployment } from "./lib/public-deployment";
 
 const publicAssets = new Set(["/favicon.ico", "/demo-paper-grain.svg", "/_next/image"]);
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   if (!isPublicDeployment()) return NextResponse.next();
 
   const { pathname, searchParams } = request.nextUrl;

@@ -1,15 +1,61 @@
 import "dotenv/config";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { DatabaseSync, backup } from "node:sqlite";
-import { Prisma, PrismaClient } from "../generated/prisma/client";
-import { PrismaClient as LocalClient } from "../generated/prisma-sqlite/client";
+import Database from "better-sqlite3";
+import { resolve } from "node:path";
+import { Prisma, PrismaClient, type DemoMetric, type Prospect } from "../generated/prisma/client";
 
 const metricsFields = ["views", "whatsappClicks", "mapsClicks", "formSubmits"] as const;
 const json = (value: Prisma.JsonValue) => value === null ? Prisma.DbNull : value;
+
+type SqliteProspect = Omit<Prospect, "demoCopy" | "hours" | "openingPeriods" | "services" | "approvedAt" | "updatedAt"> & {
+  demoCopy: string | null;
+  hours: string | null;
+  openingPeriods: string | null;
+  services: string;
+  approvedAt: string | number | null;
+  updatedAt: string | number;
+};
+
+function parseDate(value: string | number) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new Error("Fecha SQLite inválida.");
+  return date;
+}
+
+function readSource() {
+  const local = new Database(resolve(process.env.SQLITE_SOURCE || "prisma/dev.db"), {
+    readonly: true,
+    fileMustExist: true,
+  });
+  try {
+    return local.transaction(() => {
+      const entries = local.prepare<[], SqliteProspect>(`
+        SELECT slug, name, zone, sector, address, phone, website, whatsappOverride, rating, reviews,
+               source, mapsUrl, diagnosis, diagnosticoComercial, commercialStatus, latitude, longitude,
+               placeType, stage, verdict, approvedAt, updatedAt,
+               json(services) AS services, json(demoCopy) AS demoCopy,
+               json(hours) AS hours, json(openingPeriods) AS openingPeriods
+        FROM Prospect
+      `).all();
+      const metrics = local.prepare<[], DemoMetric>(
+        "SELECT slug, views, whatsappClicks, mapsClicks, formSubmits FROM DemoMetric",
+      ).all();
+      const parseJson = (value: string | null): Prisma.JsonValue => value === null ? null : JSON.parse(value);
+      const prospects = entries.map((entry): Prospect => ({
+        ...entry,
+        approvedAt: entry.approvedAt === null ? null : parseDate(entry.approvedAt),
+        updatedAt: parseDate(entry.updatedAt),
+        services: parseJson(entry.services),
+        demoCopy: parseJson(entry.demoCopy),
+        hours: parseJson(entry.hours),
+        openingPeriods: parseJson(entry.openingPeriods),
+      }));
+      return { prospects, metrics };
+    })();
+  } finally {
+    local.close();
+  }
+}
 
 async function run() {
   const dryRun = process.argv.includes("--dry-run");
@@ -18,64 +64,44 @@ async function run() {
     throw new Error("Configura DATABASE_URL con la conexión PostgreSQL de destino.");
   }
 
-  const directory = await mkdtemp(join(tmpdir(), "hq-sqlite-export-"));
-  const snapshot = join(directory, "snapshot.db");
+  const { prospects, metrics } = readSource();
+  const demos = prospects.filter((entry) => entry.demoCopy !== null).length;
+  console.log(`SQLite: ${prospects.length} fichas, ${demos} demos guardadas y ${metrics.length} filas de métricas.`);
+  if (dryRun) return;
+
+  const cloud = new PrismaClient({ adapter: new PrismaPg({ connectionString: target }) });
   try {
-    const source = new DatabaseSync(resolve(process.env.SQLITE_SOURCE || "prisma/dev.db"), { readOnly: true });
-    try {
-      await backup(source, snapshot);
-    } finally {
-      source.close();
-    }
+    await cloud.$transaction(async (tx) => {
+      for (const prospect of prospects) {
+        const { slug, demoCopy, hours, openingPeriods, services, ...fields } = prospect;
+        const data = {
+          ...fields,
+          demoCopy: json(demoCopy),
+          hours: json(hours),
+          openingPeriods: json(openingPeriods),
+          services: services === null ? Prisma.JsonNull : services,
+        };
+        await tx.prospect.upsert({ where: { slug }, create: { slug, ...data }, update: {} });
+        await tx.prospect.updateMany({
+          where: { slug, updatedAt: { lt: prospect.updatedAt } },
+          data: { ...data, ...(demoCopy === null ? { demoCopy: undefined } : {}) },
+        });
+      }
 
-    const local = new LocalClient({
-      adapter: new PrismaBetterSqlite3({ url: snapshot }),
-    });
-    const [prospects, metrics] = await Promise.all([
-      local.prospect.findMany(),
-      local.demoMetric.findMany(),
-    ]).finally(() => local.$disconnect());
-
-    const demos = prospects.filter((entry) => entry.demoCopy !== null).length;
-    console.log(`SQLite: ${prospects.length} fichas, ${demos} demos guardadas y ${metrics.length} filas de métricas.`);
-    if (dryRun) return;
-
-    const cloud = new PrismaClient({ adapter: new PrismaPg({ connectionString: target }) });
-    try {
-      await cloud.$transaction(async (tx) => {
-        for (const prospect of prospects) {
-          const { slug, demoCopy, hours, openingPeriods, services, ...fields } = prospect;
-          const data = {
-            ...fields,
-            demoCopy: json(demoCopy),
-            hours: json(hours),
-            openingPeriods: json(openingPeriods),
-            services: services === null ? Prisma.JsonNull : services,
-          };
-          await tx.prospect.upsert({ where: { slug }, create: { slug, ...data }, update: {} });
-          await tx.prospect.updateMany({
-            where: { slug, updatedAt: { lt: prospect.updatedAt } },
-            data: { ...data, ...(demoCopy === null ? { demoCopy: undefined } : {}) },
+      for (const entry of metrics) {
+        const { slug } = entry;
+        await tx.demoMetric.upsert({ where: { slug }, create: entry, update: {} });
+        for (const field of metricsFields) {
+          await tx.demoMetric.updateMany({
+            where: { slug, [field]: { lt: entry[field] } },
+            data: { [field]: entry[field] },
           });
         }
-
-        for (const entry of metrics) {
-          const { slug } = entry;
-          await tx.demoMetric.upsert({ where: { slug }, create: entry, update: {} });
-          for (const field of metricsFields) {
-            await tx.demoMetric.updateMany({
-              where: { slug, [field]: { lt: entry[field] } },
-              data: { [field]: entry[field] },
-            });
-          }
-        }
-      }, { timeout: 120_000 });
-      console.log("Importación a PostgreSQL confirmada.");
-    } finally {
-      await cloud.$disconnect();
-    }
+      }
+    }, { timeout: 120_000 });
+    console.log("Importación a PostgreSQL confirmada.");
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await cloud.$disconnect();
   }
 }
 
