@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, Clipboar
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ContactRescue } from "@/components/ContactRescue";
+import { commercialStatuses, isCommercialStatus, salesPitch, type CommercialStatus } from "@/lib/growth";
 import { canEditContact } from "@/lib/contact";
 import { MissionGuide, MissionTracker, type Workflow } from "@/components/MissionGuide";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -36,14 +37,6 @@ async function request<T>(url: string, payload?: object, method = "POST"): Promi
   return data;
 }
 
-function pitch(entry: Entry, origin: string) {
-  const url = new URL("/demo/" + encodeURIComponent(entry.slug), origin);
-  return "Hola, equipo de " + entry.name + ". Soy Daniel. Preparé una propuesta de sitio para su negocio en " +
-    entry.zone + ", con su ubicación y un acceso directo para consultas. Pueden verla aquí: " +
-    url.href + ". ¿Les interesa que la revisemos juntos?";
-}
-
-
 export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initial: Snapshot; simulated: boolean; localChat: boolean; demoOrigin?: string }) {
   const [data, setData] = useState(initial);
   const [dark, setDark] = useState(false);
@@ -55,6 +48,7 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
   const [pending, setPending] = useState<string | null>(null);
   const [batch, setBatch] = useState<{ current: number; total: number } | null>(null);
   const [batchIssues, setBatchIssues] = useState<string[]>([]);
+  const [commercialPending, setCommercialPending] = useState<string | null>(null);
   const [agent, setAgent] = useState<Agent | null>(null);
 
   useEffect(() => {
@@ -171,9 +165,22 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
     }
   }
 
+  async function updateCommercial(slug: string, status: CommercialStatus) {
+    setCommercialPending(slug);
+    try {
+      await request("/api/prospects/commercial", { slug, status });
+      setData((current) => ({ ...current, prospects: current.prospects.map((entry) =>
+        entry.slug === slug ? { ...entry, commercialStatus: status } : entry) }));
+    } catch (error) {
+      setNotice((error as Error).message);
+    } finally {
+      setCommercialPending(null);
+    }
+  }
+
   async function copyPitch(entry: Entry) {
     try {
-      await navigator.clipboard.writeText(pitch(entry, demoOrigin || window.location.origin));
+      await navigator.clipboard.writeText(salesPitch(entry, demoOrigin || window.location.origin));
       setNotice("Mensaje de " + entry.name + " copiado." + (demoOrigin ? "" : " El enlace usa la dirección actual de la oficina."));
     } catch { setNotice("El navegador no permitió acceder al portapapeles."); }
   }
@@ -230,7 +237,7 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
               <div className="prospect-meta">{entry.sector}{entry.source === "sample" ? <span>Simulación</span> : <span>Prioridad {entry.priority}</span>}</div>
               <h4>{entry.name}</h4>
               <div className="prospect-detail"><MapPin /> {entry.zone}{entry.rating !== null && <><Star /> {entry.rating.toFixed(1)} <span>({entry.reviews ?? 0})</span></>}</div>
-              <p>{id === "kratos" || id === "ready" ? entry.verdict : entry.diagnosis}</p>
+              <p>{id === "kratos" || id === "ready" ? entry.verdict : entry.diagnosticoComercial}</p>
               {id === "arthur" && <div className="prospect-contact">{entry.phone || "Contacto simulado"} · {entry.website ? <a href={entry.website} target="_blank" rel="noreferrer">Ver sitio</a> : "Sin web en ficha"}</div>}
               <div className="prospect-actions">
                 {(entry.stage !== "arthur" || entry.source === "sample") && <a href={"/demo/" + encodeURIComponent(entry.slug) + "?editar=1"}>Ver demo <ArrowUpRight /></a>}
@@ -238,6 +245,20 @@ export function Dashboard({ initial, simulated, localChat, demoOrigin }: { initi
               </div>
               <button className={id === "ready" ? "regenerate-button" : "primary approve"} disabled={busy} title="Lara genera la demo y Kratos revisa el nuevo contenido antes de pasar a aprobación." onClick={() => design(entry)}>{pending === entry.slug ? "En proceso…" : id === "arthur" ? "Enviar a Lara" : id === "ready" ? "Regenerar demo" : "Revisar demo"} <ChevronRight /></button>
               {canEditContact(entry) && <ContactRescue slug={entry.slug} name={entry.name} existingWhatsapp={entry.whatsappOverride} existingMaps={entry.mapsUrl} pending={busy} onSave={rescueContact} />}
+              {id === "ready" && <div className="prospect-growth">
+                <dl aria-label="Actividad de la demo">
+                  <div><dt>Visitas</dt><dd>{entry.metrics?.views ?? 0}</dd></div>
+                  <div><dt>Clics WhatsApp</dt><dd>{entry.metrics?.whatsappClicks ?? 0}</dd></div>
+                  <div><dt>Clics Maps</dt><dd>{entry.metrics?.mapsClicks ?? 0}</dd></div>
+                  <div><dt>Formularios</dt><dd>{entry.metrics?.formSubmits ?? 0}</dd></div>
+                </dl>
+                <label>Estado comercial
+                  <select value={entry.commercialStatus} disabled={commercialPending !== null}
+                    onChange={(event) => { if (isCommercialStatus(event.target.value)) void updateCommercial(entry.slug, event.target.value); }}>
+                    {Object.entries(commercialStatuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                  </select>
+                </label>
+              </div>}
               {id === "ready" && (entry.approvedAt ? <div className="approved"><Check /> Aprobado</div> : <button className="primary approve" disabled={busy} title="Registra tu aprobación de la demo auditada. El envío por WhatsApp queda en tus manos." onClick={() => approve(entry)}>Dar el Va <ChevronRight /></button>)}
             </article>) : <div className="empty">{empty}</div>}
           </section>;

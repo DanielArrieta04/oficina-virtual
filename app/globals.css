@@ -171,3 +171,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .contact-rescue p { margin: 0; font-size: 11px; }
 .contact-rescue button { white-space: normal; justify-self: start; }
 .contact-rescue-error { color: var(--ink) !important; }
+
+.prospect-growth { margin: 11px 0 3px; border-block: 1px solid var(--line); padding: 8px 0; }
+.prospect-growth dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.prospect-growth dt { color: var(--muted); font-size: 10px; }
+.prospect-growth dd { margin: 0; font-size: 16px; color: var(--ink); font-weight: 690; }
+.prospect-growth label { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; justify-content: space-between; color: var(--muted); font-size: 11px; }
+.prospect-growth select { padding: 4px 6px; min-height: 32px; border: 1px solid var(--strong-line); border-radius: 6px; background: var(--surface); color: var(--ink); }

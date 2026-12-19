@@ -14,6 +14,10 @@ Invita a que la persona cuente qué le preocupa y reciba orientación según su 
 
 Atribuye la puntuación y el conteo a Google Maps con lenguaje corriente. Usa una fórmula como «5 de 5 en Google Maps, con 82 reseñas» solo cuando ambas cifras coincidan con la ficha. Evita «reseñas verificadas», «calificación exacta» y atribuirles un respaldo a pacientes. Describe el paso que puede dar la persona y evita frases como «en manos expertas» o credenciales que la ficha no aporta.
 
+## Conversión local
+
+Lleva la reputación de Google Maps y la dirección publicada al contexto de una visita real. Da prioridad a una acción según el rubro: reservar, agendar o cotizar por WhatsApp si la ficha tiene un enlace utilizable. El mensaje debe ayudar a contar la necesidad, la fecha o el alcance. Mantén el barrio solo cuando esté confirmado y evita prometer horarios, disponibilidad o resultados.
+
 ## Markdown importados
 
 Trabaja con los tokens normalizados del sistema elegido: componentes, layout base, tipografías, paleta y contraste. Conserva los datos reales del negocio. Toma la jerarquía y el ritmo de las recomendaciones iniciales del documento; descarta ejemplos de copy, nombres, imágenes y afirmaciones de la referencia. Si el layout centra el hero, escribe un titular más corto. Si presenta servicios en acordeón, cada título debe identificar una acción y su descripción debe aportar una razón para desplegarla.

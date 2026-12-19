@@ -21,6 +21,13 @@ model Prospect {
   source     String
   mapsUrl    String?
   diagnosis  String
+  diagnosticoComercial String?
+  commercialStatus String @default("listo")
+  latitude Float?
+  longitude Float?
+  placeType String?
+  openingPeriods Json?
+  metrics DemoMetric?
   services   Json
   demoCopy   Json?
   hours      Json?
@@ -28,6 +35,15 @@ model Prospect {
   verdict    String?
   approvedAt DateTime?
   updatedAt  DateTime @updatedAt
+}
+
+model DemoMetric {
+  slug           String   @id
+  prospect       Prospect @relation(fields: [slug], references: [slug], onDelete: Cascade)
+  views          Int      @default(0)
+  whatsappClicks Int      @default(0)
+  mapsClicks     Int      @default(0)
+  formSubmits    Int      @default(0)
 }
 
 model Activity {

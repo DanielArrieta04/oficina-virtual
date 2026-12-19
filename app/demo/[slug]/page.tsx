@@ -3,7 +3,10 @@ import type { CSSProperties } from "react";
 import Image from "next/image";
 import { ArrowDown, ArrowUpRight, CalendarDays, Clock, Compass, Route, DraftingCompass, Layers, MapPin, MessageCircle, Phone, Star, Stethoscope, Utensils } from "lucide-react";
 import { notFound } from "next/navigation";
-import { mapsLink, whatsappUrl } from "@/lib/contact";
+import { mapsLink } from "@/lib/contact";
+import { businessWhatsapp } from "@/lib/growth";
+import { localBusinessSchema } from "@/lib/local-seo";
+import { DemoView, TrackedLink } from "./demo-analytics";
 import { db } from "@/lib/db";
 import { demoCategory, shortDemoAddress, demoTheme, demoThemes, editorialCopy, genericDemoCopy, isDemoCopy } from "@/lib/demo-copy";
 import { recommendLayout } from "@/lib/demo-layout";
@@ -61,7 +64,8 @@ export default async function Demo({ params, searchParams }: {
   const photo = barber ? { id: "photo-1572663459735-75425e957ab9", alt: "Interior de una barbería con sillones de cuero" }
     : dining && layout === "nocturno" ? { id: "photo-1514933651103-005eec06c04b", alt: "Bar con iluminación nocturna" }
     : { id: theme.photo, alt: theme.alt };
-  const whatsapp = sample ? null : whatsappUrl(entry.phone, entry.website, entry.name, entry.whatsappOverride);
+  const whatsapp = sample ? null : businessWhatsapp(entry);
+  const structuredData = localBusinessSchema(entry);
   const map = mapsLink(entry.mapsUrl);
   const directions = !sample && entry.address ? "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(entry.name + ", " + entry.address) + (entry.source === "google" ? "&destination_place_id=" + encodeURIComponent(entry.slug) : "") : null;
   const hours = Array.isArray(entry.hours) ? entry.hours.filter((hour): hour is string => typeof hour === "string") : [];
@@ -83,7 +87,7 @@ export default async function Demo({ params, searchParams }: {
       {score !== null && <a href="#resenas">Reseñas</a>}
       <a href="#ubicacion">Ubicación</a>
     </nav>
-    {whatsapp && <a className="venue-button" href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a>}
+    {whatsapp && <TrackedLink slug={slug} event="whatsapp" className="venue-button" href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</TrackedLink>}
   </StickyGlassNavbar>;
   const image = <figure className="venue-photo">
     <Image src={"https://images.unsplash.com/" + photo.id + "?auto=format&fit=crop&w=1920&q=85"} alt={photo.alt}
@@ -125,16 +129,18 @@ export default async function Demo({ params, searchParams }: {
   </section>;
   const visit = <div className="venue-visit">
     <div><MapPin /><div><h3>Dirección</h3><address>{entry.address}</address>
-      {directions && <a className="venue-text-link" href={directions} target="_blank" rel="noreferrer">Cómo llegar <ArrowUpRight /></a>}
+      {directions && <TrackedLink slug={slug} event="maps" className="venue-text-link" href={directions} target="_blank" rel="noreferrer">Cómo llegar <ArrowUpRight /></TrackedLink>}
     </div></div>
     {hours.length > 0 && <div><Clock /><details className="venue-hours"><summary>Horarios <ArrowDown aria-hidden="true" /></summary><ul>{hours.map((hour) => <li key={hour}>{hour}</li>)}</ul></details></div>}
     {phone && <div><Phone /><div><h3>Teléfono</h3><a href={"tel:" + phone}>{entry.phone}</a></div></div>}
   </div>;
-  const form = whatsapp && <div className="venue-booking"><h3>{theme.formTitle}</h3><Reservation whatsapp={whatsapp} name={entry.name} dining={dining} instant={layout === "swift"} /></div>;
+  const form = whatsapp && <div className="venue-booking"><h3>{theme.formTitle}</h3><Reservation slug={slug} sector={entry.sector} whatsapp={whatsapp} name={entry.name} dining={dining} instant={layout === "swift"} /></div>;
   const contact = <section className="venue-contact" id="ubicacion"><h2>Ubicación y contacto</h2><div className="venue-contact-grid">{visit}{form}</div></section>;
 
   return <main id="inicio" className={"venue venue-" + sector + " layout-" + layout} data-layout={layout} data-design-system={system.slug} data-texture={tokens.texture} data-ds-scheme={tokens.colorScheme} data-service-layout={tokens.servicePresentation} style={designStyle}>
     {stylesheet && <link rel="stylesheet" href={stylesheet} precedence="default" />}
+    {editar !== "1" && <DemoView slug={slug} />}
+    {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />}
     {(editar === "1" || estilo === undefined) && <LayoutPicker selected={selected} options={designOptions(systems)} inspection={editar === "1" ? inspection : undefined} publicOrigin={process.env.DEMO_PUBLIC_ORIGIN || undefined} />}
     {navigation}
     {layout === "editorial" && <>
@@ -147,7 +153,7 @@ export default async function Demo({ params, searchParams }: {
       <section className="bento-hero">
         <div className="bento-intro">{title}{action}</div>{image}
         {rating && <div className="bento-rating-cell">{rating}</div>}
-        {whatsapp && <a className="bento-contact-cell" href={whatsapp} target="_blank" rel="noreferrer"><CalendarDays /> Agendar por WhatsApp <ArrowUpRight /></a>}
+        {whatsapp && <TrackedLink slug={slug} event="whatsapp" className="bento-contact-cell" href={whatsapp} target="_blank" rel="noreferrer"><CalendarDays /> Agendar por WhatsApp <ArrowUpRight /></TrackedLink>}
       </section>
       {services}{contact}{reviews}
     </div>}
@@ -166,7 +172,7 @@ export default async function Demo({ params, searchParams }: {
       <section className="swift-summary" aria-label="Resumen">
         <a href="#ubicacion"><MapPin /><span><small>Ubicación</small><strong>{summaryLocation || "Ver ubicación"}</strong></span></a>
         {score !== null && <a href="#resenas"><Star /><span><small>Google Maps</small><strong><OdometerMetric value={score} decimals={1} /> {entry.reviews !== null && <span>· <OdometerMetric value={entry.reviews} /> reseñas</span>}</strong></span></a>}
-        <a href={whatsapp || "#ubicacion"} target={whatsapp ? "_blank" : undefined} rel={whatsapp ? "noreferrer" : undefined}><CalendarDays /><span><small>Disponibilidad</small><strong>{whatsapp ? "Consultar por WhatsApp" : "Ver contacto"}</strong></span></a>
+        <TrackedLink slug={slug} event={whatsapp ? "whatsapp" : undefined} href={whatsapp || "#ubicacion"} target={whatsapp ? "_blank" : undefined} rel={whatsapp ? "noreferrer" : undefined}><CalendarDays /><span><small>Disponibilidad</small><strong>{whatsapp ? "Consultar por WhatsApp" : "Ver contacto"}</strong></span></TrackedLink>
       </section>
       <section className="swift-hero"><div>{title}{action}</div>{image}</section>
       {services}{contact}{reviews}
@@ -196,8 +202,8 @@ export default async function Demo({ params, searchParams }: {
       </div>
     </>}
     <nav className="venue-thumb-bar" aria-label="Acciones rápidas">
-      <a className="venue-thumb-map" href={directions || "#ubicacion"} target={directions ? "_blank" : undefined} rel={directions ? "noreferrer" : undefined}><Route /> {directions ? "Cómo llegar" : "Ubicación"}</a>
-      <a className="venue-button" href={whatsapp || "#ubicacion"} target={whatsapp ? "_blank" : undefined} rel={whatsapp ? "noreferrer" : undefined}><MessageCircle /> {whatsapp ? dining ? "Reservar" : "WhatsApp" : "Ver contacto"}</a>
+      <TrackedLink slug={slug} event={directions ? "maps" : undefined} className="venue-thumb-map" href={directions || "#ubicacion"} target={directions ? "_blank" : undefined} rel={directions ? "noreferrer" : undefined}><Route /> {directions ? "Cómo llegar" : "Ubicación"}</TrackedLink>
+      <TrackedLink slug={slug} event={whatsapp ? "whatsapp" : undefined} className="venue-button" href={whatsapp || "#ubicacion"} target={whatsapp ? "_blank" : undefined} rel={whatsapp ? "noreferrer" : undefined}><MessageCircle /> {whatsapp ? dining ? "Reservar" : "WhatsApp" : "Ver contacto"}</TrackedLink>
     </nav>
     <footer className="venue-footer venue-shell"><a className="venue-wordmark" href="#inicio">{entry.name}</a><span>{area}</span></footer>
   </main>;

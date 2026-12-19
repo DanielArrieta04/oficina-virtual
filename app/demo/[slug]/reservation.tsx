@@ -1,9 +1,11 @@
 "use client";
 
+import { conversionIntent } from "@/lib/growth";
+import { trackDemo, TrackedLink } from "./demo-analytics";
 import { ArrowUpRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
-export function Reservation({ whatsapp, name, dining, instant = false }: { whatsapp: string; name: string; dining: boolean; instant?: boolean }) {
+export function Reservation({ slug, sector, whatsapp, name, dining, instant = false }: { slug: string; sector: string; whatsapp: string; name: string; dining: boolean; instant?: boolean }) {
   const [link, setLink] = useState("");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
 
@@ -16,7 +18,7 @@ export function Reservation({ whatsapp, name, dining, instant = false }: { whats
     const people = dining ? String(data.get("people") || "") : "";
     const message = [
       "Hola, equipo de " + name + ". Soy " + String(data.get("name")).trim() + ".",
-      dining ? "Quisiera consultar disponibilidad para una reserva." : "Quisiera coordinar una consulta.",
+      "Quisiera " + conversionIntent(sector) + ".",
       day ? "Fecha preferida: " + day + "." : "",
       time ? "Hora preferida: " + time + "." : "",
       people ? "Personas: " + people + "." : "",
@@ -24,8 +26,11 @@ export function Reservation({ whatsapp, name, dining, instant = false }: { whats
     ].filter(Boolean).join("\n");
     const url = new URL(whatsapp);
     url.searchParams.set("text", message);
-    if (instant) window.location.assign(url.href);
-    else setLink(url.href);
+    trackDemo(slug, "form");
+    if (instant) {
+      trackDemo(slug, "whatsapp");
+      window.location.assign(url.href);
+    } else setLink(url.href);
   }
 
   return <form className="venue-form" onSubmit={prepare} onChange={() => setLink("")}>
@@ -36,7 +41,7 @@ export function Reservation({ whatsapp, name, dining, instant = false }: { whats
       {dining && <label>Personas<input type="number" name="people" min="1" max="50" inputMode="numeric" placeholder="2" /></label>}
     </div>
     <label>{dining ? "Detalles de la reserva" : "Motivo de contacto"}<textarea name="details" rows={2} maxLength={280} /></label>
-    {link ? <a className="venue-button" href={link} target="_blank" rel="noreferrer">Abrir WhatsApp <ArrowUpRight /></a>
+    {link ? <TrackedLink slug={slug} event="whatsapp" className="venue-button" href={link} target="_blank" rel="noreferrer">Abrir WhatsApp <ArrowUpRight /></TrackedLink>
       : <button className="venue-button" type="submit">{instant ? "Abrir WhatsApp" : "Preparar mensaje"} <ArrowUpRight /></button>}
   </form>;
 }

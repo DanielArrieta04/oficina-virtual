@@ -6,8 +6,9 @@ import type { Prospect } from "@/generated/prisma/client";
 import { editorialCopy, genericDemoCopy, isDemoCopy } from "./demo-copy";
 import { geminiKey } from "./gemini";
 import { reviewDemo, writeDemo } from "./demo-agents";
+import { commercialDiagnosis } from "./growth";
 import { priority } from "./contact";
-import { placeHours, rank, searchPlaces } from "./places";
+import { placeSeoDetails, rank, searchPlaces } from "./places";
 import { parseOrder, type Search } from "./query";
 import { seal, type Agent } from "./roster";
 
@@ -79,11 +80,13 @@ export async function prospectSearch(search: Search) {
     await db.$transaction([
       ...prospects.map((lead) => db.prospect.upsert({
         // Para Google, slug es el ID de Place, estable entre búsquedas.
-        where: { slug: lead.slug }, update: { hours: lead.hours }, create: { ...lead, stage: "arthur" },
+        where: { slug: lead.slug }, update: {
+          hours: lead.hours, latitude: lead.latitude, longitude: lead.longitude, placeType: lead.placeType, openingPeriods: lead.openingPeriods,
+        }, create: { ...lead, diagnosticoComercial: lead.diagnosticoComercial ?? commercialDiagnosis(lead), stage: "arthur" },
       })),
       db.activity.update({ where: { id: task.id }, data: { output: report, status: "prospected" } }),
     ]);
-    return { prospects: prospects.map((lead) => ({ ...lead, priority: priority(lead.website) })), report };
+    return { prospects: prospects.map((lead) => ({ ...lead, priority: priority(lead.website), diagnosticoComercial: lead.diagnosticoComercial ?? commercialDiagnosis(lead) })), report };
   } catch (error) {
     const output = error instanceof Error ? error.message : "Falló la prospección.";
     await db.activity.update({ where: { id: task.id }, data: { output, status: "error" } });
@@ -114,10 +117,10 @@ async function generateDemo(entry: Prospect, regenerate: boolean) {
   if (regenerate && !accepted && entry.stage === "ready" && entry.demoCopy) {
     return { output: output + " · Se conservó la versión anterior.", updated: false, accepted: false };
   }
-  const hours = entry.source === "google" && !entry.hours ? await placeHours(entry.slug) : undefined;
+  const details = entry.source === "google" && (entry.latitude === null || !entry.openingPeriods) ? await placeSeoDetails(entry.slug) : undefined;
   const changes = await db.prospect.updateMany({
     where: { slug: entry.slug, updatedAt: entry.updatedAt },
-    data: { demoCopy: copy, hours, verdict: review.verdict, stage: accepted ? "ready" : "kratos", approvedAt: null },
+    data: { demoCopy: copy, ...details, hours: entry.hours ? undefined : details?.hours, verdict: review.verdict, stage: accepted ? "ready" : "kratos", approvedAt: null },
   });
   if (!changes.count) throw new Error("La ficha cambió durante la revisión. Vuelve a intentarlo.");
   return { output, updated: true, accepted };
@@ -174,7 +177,7 @@ export async function launch(input: string) {
 
 export async function snapshot() {
   const [prospects, counts, active, completed, fieldLog] = await Promise.all([
-    db.prospect.findMany({ orderBy: { updatedAt: "desc" } }),
+    db.prospect.findMany({ orderBy: { updatedAt: "desc" }, include: { metrics: true } }),
     db.activity.groupBy({ by: ["agent"], where: { status: { in: ["done", "chat", "prospected"] } }, _count: { _all: true } }),
     db.activity.findMany({
       where: { status: { in: ["running", "chat-running"] }, createdAt: { gte: new Date(Date.now() - 90_000) } },
@@ -196,7 +199,7 @@ export async function snapshot() {
   };
   return {
     fieldLog: fieldLog?.output ?? null,
-    prospects: prospects.sort((a, b) => rank(a.website) - rank(b.website)).map((entry) => ({ ...entry, priority: priority(entry.website), approvedAt: entry.approvedAt?.toISOString() ?? null, updatedAt: entry.updatedAt.toISOString() })),
+    prospects: prospects.sort((a, b) => rank(a.website) - rank(b.website)).map((entry) => ({ ...entry, priority: priority(entry.website), diagnosticoComercial: entry.diagnosticoComercial ?? commercialDiagnosis(entry), approvedAt: entry.approvedAt?.toISOString() ?? null, updatedAt: entry.updatedAt.toISOString() })),
     agents: {
       shepard: activityFor("shepard"),
       arthur: activityFor("arthur"),
